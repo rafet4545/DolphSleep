@@ -401,7 +401,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 34;
+var SURUM = 35;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -2739,7 +2739,8 @@ function sesAlTekrar(metin, stil, n){
   return bbSesAl(metin, stil).catch(function(e){ if(n <= 0 || (e && e.kalici)) throw e; return new Promise(function(r){ setTimeout(r, 900); }).then(function(){ return sesAlTekrar(metin, stil, n - 1); }); });
 }
 /* seslendirilen her parça telefonda (IndexedDB, ayrı veritabanı) saklanır: aynı metni tekrar dinlemek istek harcamaz */
-function sesDb(mod, f){ return new Promise(function(ok, no){ var r = indexedDB.open("dolphsleep-ses", 1); r.onupgradeneeded = function(){ r.result.createObjectStore("s"); }; r.onerror = function(){ no(r.error); };
+try{ indexedDB.deleteDatabase("dolphsleep-ses"); }catch(e){}   // v33-34: içinde talimatı sesli okuyan kayıtlar vardı
+function sesDb(mod, f){ return new Promise(function(ok, no){ var r = indexedDB.open("dolphsleep-ses2", 1); r.onupgradeneeded = function(){ r.result.createObjectStore("s"); }; r.onerror = function(){ no(r.error); };
   r.onsuccess = function(){ var db = r.result, tx = db.transaction("s", mod), q = f(tx.objectStore("s")); tx.oncomplete = function(){ db.close(); ok(q && q.result); }; tx.onerror = function(){ db.close(); no(tx.error); }; }; }); }
 function sesAnahtar(ak){ return crypto.subtle.digest("SHA-256", new TextEncoder().encode(ak)).then(function(b){ return Array.from(new Uint8Array(b)).map(function(x){ return ("0"+x.toString(16)).slice(-2); }).join(""); }); }
 function sesSakla(ak, blob){ sesAnahtar(ak).then(function(h){ return sesDb("readwrite", function(st){ return st.put({ b:blob, t:Date.now() }, h); }); }).then(function(){
@@ -2748,10 +2749,10 @@ function sesSakla(ak, blob){ sesAnahtar(ak).then(function(h){ return sesDb("read
 function sesBul(ak){ return sesAnahtar(ak).then(function(h){ return sesDb("readonly", function(st){ return st.get(h); }); }).then(function(v){ return v && v.b && v.b.size > 1000 ? v.b : null; }).catch(function(){ return null; }); }
 /* Gemini ses limiti doldu mu? (kota Pasifik saatiyle gece yarısı sıfırlanır) bugün dolduysa doğrudan telefon sesi */
 function pasifikGun(){ try{ return new Date().toLocaleDateString("en-CA", { timeZone:"America/Los_Angeles" }); }catch(e){ return isoGun(Date.now()); } }
-function sesLimitDolu(){ try{ return localStorage.getItem("dolphsleep.sesLimit") === pasifikGun(); }catch(e){ return false; } }
-function sesLimitIsaretle(){ try{ localStorage.setItem("dolphsleep.sesLimit", pasifikGun()); }catch(e){} }
+function sesLimitDolu(){ try{ var t = +localStorage.getItem("dolphsleep.sesLimit2") || 0; return Date.now() - t < 10*60000; }catch(e){ return false; } }
+function sesLimitIsaretle(){ try{ localStorage.setItem("dolphsleep.sesLimit2", String(Date.now())); localStorage.removeItem("dolphsleep.sesLimit"); }catch(e){} }
 function bbSesAl(metin, stil){
-  stil = stil || "nine"; var ak = stil+"|"+metin;
+  stil = stil || "nine"; var ak = "v2|"+stil+"|"+metin;
   if(bbSesBellek[ak]) return Promise.resolve(bbSesBellek[ak]);
   if(bbSesYolda[ak]) return bbSesYolda[ak];   // aynı parça zaten isteniyor: ikinci kez isteme
   var soz = sesBul(ak).then(function(b){ if(b){ var u = URL.createObjectURL(b); bbSesBellek[ak] = u; return u; }
