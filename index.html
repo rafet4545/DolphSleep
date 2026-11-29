@@ -41,8 +41,11 @@ header small{color:var(--soluk);font-size:13px}
 #fotoBak .fbKapa{top:calc(14px + env(safe-area-inset-top,0px));right:14px;font-size:20px}#fotoBak .sol{left:10px;top:50%}#fotoBak .sag{right:10px;top:50%}
 #fotoBak .fbSay{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);color:#fff;font-size:14px;opacity:.8}
 .cv{border-radius:5px;transition:background-color .35s,color .35s,box-shadow .35s;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.cv.cvOk{background:rgba(255,200,87,.13)}
-.cv.cvSimdi{background:linear-gradient(180deg,rgba(255,214,102,.42),rgba(255,184,46,.36));color:#fff8e6;box-shadow:0 0 0 2px rgba(255,200,87,.25)}
+.cv.cvOk{background:rgba(255,200,87,.09);color:inherit}
+.cv.cvSimdi{background:linear-gradient(180deg,#ffd666,#f5b52e);color:#2a1d00;font-weight:700;box-shadow:0 0 0 3px rgba(255,200,87,.35),0 4px 14px rgba(245,181,46,.35);padding:1px 2px}
+.cv.cvKaldi{background:rgba(255,200,87,.2);outline:2px dashed rgba(255,200,87,.8);outline-offset:1px}
+.cv.cvKaldi::before{content:"📍 Burada kaldın";display:inline-block;margin:0 6px 2px 0;padding:1px 7px;border-radius:7px;background:#ffc83d;color:#2a1d00;font-size:11px;font-weight:800;vertical-align:middle}
+.devamBtn{margin-left:8px;background:rgba(255,200,87,.16);border-color:rgba(255,200,87,.55)}
 .dinleBtn{display:inline-flex;align-items:center;gap:6px;margin:10px 0 0;border:1px solid var(--cizgi);background:rgba(159,180,255,.14);color:var(--yazi);border-radius:999px;padding:8px 16px;font-size:14px;font-family:inherit;cursor:pointer}
 .dinleBtn.on{background:rgba(255,92,108,.18);border-color:rgba(255,92,108,.6)}
 .sesBtn{display:inline-flex;align-items:center;gap:8px;margin:6px 0 4px auto;float:right;border:1px solid var(--cizgi);background:rgba(255,255,255,.06);color:var(--soluk);border-radius:999px;padding:7px 14px;font-size:13px;font-family:inherit;cursor:pointer}
@@ -398,7 +401,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 33;
+var SURUM = 34;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -1498,20 +1501,30 @@ function hamYenidenYaz(id, gun, ham, mod){
 var dinleBtn = null;
 function dinleHtml(id, yazi){ return '<button class="dinleBtn" id="'+id+'">🔊 '+yazi+'</button>'; }
 function dinleBagla(id, onEkFn, elId){
-  var b = document.getElementById(id); if(!b) return; var asil = b.innerHTML;
-  function bitir(v){ return function(){ if(v) v.temizle(); b.classList.remove("on"); b.innerHTML = asil; if(dinleBtn === b) dinleBtn = null; b.onclick = tikla; }; }
-  function baslat(v, bas){
-    sesOku(v.t, "normal", bitir(v),
+  var b = document.getElementById(id); if(!b) return; var asil = b.innerHTML, el = document.getElementById(elId); if(!el) return;
+  var v = vurguKur(el, onEkFn ? onEkFn() : "", true), dv = null;
+  function devamCiz(){   // "▶️ Kaldığın yerden devam" düğmesi (işaret varsa)
+    if(dv){ dv.remove(); dv = null; }
+    if(dinleBtn === b || v.kaldi() < 0) return;
+    dv = document.createElement("button"); dv.className = "dinleBtn devamBtn"; dv.innerHTML = "▶️ Kaldığın yerden devam";
+    b.insertAdjacentElement("afterend", dv);
+    dv.onclick = function(){ bbSusTTS(); baslat(v.kaldi()); };
+  }
+  v.degisti = devamCiz;
+  function baslat(k){
+    var metin = v.metin(k); vurguAktif = v;
+    sesOku(metin, "normal", function(){ v.temizle(); b.classList.remove("on"); b.innerHTML = asil; if(dinleBtn === b) dinleBtn = null; b.onclick = tikla; devamCiz(); },
       function(i){ if(dinleBtn === b) dinleBtn = null; b.classList.remove("on"); b.innerHTML = "⏯ Ses alınamadı · kaldığı yerden devam";
-        b.onclick = function(){ b.onclick = tikla; if(vurguAktif !== v) vurguAktif = v; dinleBtn = b; b.classList.add("on"); b.innerHTML = "⏹ Durdur"; baslat(v, i); }; }, bas, v);
-    dinleBtn = b; b.classList.add("on"); b.innerHTML = "⏹ Durdur";
+        b.onclick = function(){ b.onclick = tikla; vurguAktif = v; dinleBtn = b; b.classList.add("on"); b.innerHTML = "⏹ Durdur";
+          sesOku(metin, "normal", function(){ v.temizle(); b.classList.remove("on"); b.innerHTML = asil; if(dinleBtn === b) dinleBtn = null; devamCiz(); }, null, i, v); }; }, 0, v);
+    dinleBtn = b; b.classList.add("on"); b.innerHTML = "⏹ Durdur"; devamCiz();
   }
   function tikla(){
     if(dinleBtn === b){ bbSusTTS(); return; }
-    var el = document.getElementById(elId); if(!el || !el.textContent.trim()){ toast("Okunacak yazı yok"); return; }
-    bbSusTTS(); baslat(vurguKur(el, onEkFn ? onEkFn() : ""), 0);
+    if(!el.textContent.trim()){ toast("Okunacak yazı yok"); return; }
+    bbSusTTS(); baslat(-1);
   }
-  b.onclick = tikla;
+  b.onclick = tikla; devamCiz();
 }
 /* ---------- rüya yorumu (psikolojik, fal değil) ---------- */
 function oncekiGunVar(gun){ gHazir(); var d = gunGorunur(gunDoc(gunEkle(gun, -1))); return !!(d.anlar.length || d.kayitlar.length || d.kapanis); }
@@ -2580,6 +2593,7 @@ function bbDetay(id, ayniSayfa){
   document.getElementById("bbGeri").onclick = function(){ history.back(); };
   document.getElementById("bbD1").onclick = function(){ bbOkuEl("bbM1"); };
   var d2 = document.getElementById("bbD2"); if(d2) d2.onclick = function(){ bbOkuEl("bbM2"); };
+  bbDevamCiz("bbM1"); if(d2) bbDevamCiz("bbM2");
   window.scrollTo(0, 0);
 }
 
@@ -2675,23 +2689,28 @@ function bbParcala(t){   // ilk parça tek kısa cümle (hemen başlasın), sonr
    Metin cümlelere bölünüp <span>'lere sarılır. Çalan ses parçasının metindeki yeri ve sesin ilerleme oranından
    o an okunan cümle bulunur: okunan cümle parlak altın, okunmuş cümleler soluk altın. Bitince/durunca kalkar. */
 var vurguAktif = null;
-function vurguKur(el, onEk){
-  if(vurguAktif) vurguAktif.temizle();
+function kaldiAnahtar(N){ var h = 5381; for(var i=0;i<N.length;i++) h = ((h << 5) + h + N.charCodeAt(i)) | 0; return "dolphsleep.kaldi."+(h >>> 0).toString(36)+"."+N.length; }
+function vurguKur(el, onEk, pasif){
+  if(!pasif && vurguAktif && vurguAktif.el !== el) vurguAktif.temizle();
   var asil = el.textContent, cumle = asil.match(/[^.!?…]+[.!?…]*\s*/g) || [asil];
   el.innerHTML = cumle.map(function(c){ return '<span class="cv">'+esc(c)+'</span>'; }).join("");
   var sp = [].slice.call(el.querySelectorAll(".cv")), norm = function(x){ return String(x).replace(/\s+/g, " ").trim(); };
-  var N = norm((onEk || "") + " " + asil), yer = [], imlec = 0;
+  var N = norm((onEk || "") + " " + asil), yer = [], imlec = 0, anahtar = kaldiAnahtar(N);
   cumle.forEach(function(c){ var n = norm(c); if(!n){ yer.push(null); return; } var k = N.indexOf(n, imlec); if(k < 0){ yer.push(null); return; } yer.push([k, k + n.length]); imlec = k + n.length; });
-  var parcaYer = null, simdiki = -2, raf = 0;
+  var parcaYer = null, simdiki = -2, sonOkunan = -1, raf = 0, bas0 = 0;
   var v = { t:N, el:el };
+  v.kaldi = function(){ try{ var x = parseInt(localStorage.getItem(anahtar), 10); return x >= 0 && x < sp.length ? x : -1; }catch(e){ return -1; } };
+  v.isaretle = function(){ var k = v.kaldi(); sp.forEach(function(s, j){ s.classList.toggle("cvKaldi", j === k); }); };
   function boya(pos){
     var yeni = -1; yer.forEach(function(y, j){ if(y && y[0] <= pos && pos < y[1] + 1) yeni = j; });
-    if(yeni === simdiki) return; simdiki = yeni;
-    sp.forEach(function(s, j){ var y = yer[j]; s.classList.toggle("cvOk", !!(y && y[1] <= pos && j !== yeni)); s.classList.toggle("cvSimdi", j === yeni); });
+    if(yeni === simdiki) return; simdiki = yeni; if(yeni >= 0) sonOkunan = yeni;
+    sp.forEach(function(s, j){ var y = yer[j]; s.classList.toggle("cvOk", !!(y && y[1] <= pos && y[0] >= bas0 && j !== yeni)); s.classList.toggle("cvSimdi", j === yeni); s.classList.remove("cvKaldi"); });
     var c = sp[yeni]; if(c){ var r = c.getBoundingClientRect(), h = window.innerHeight || 800; if(r.top < 70 || r.bottom > h - 120) try{ c.scrollIntoView({ block:"center", behavior:"smooth" }); }catch(e){} }
   }
+  // okumayı bir cümleden başlat: o cümleden sonraki metni verir, konum hesapları oradan başlar
+  v.metin = function(k){ if(k >= 0 && yer[k]){ bas0 = yer[k][0]; } else bas0 = 0; parcaYer = null; telImlec = bas0; return bas0 ? N.slice(bas0) : N; };
   v.izle = function(i, a, parcalar){
-    if(!parcaYer){ parcaYer = []; var im = 0; parcalar.forEach(function(p){ var k = N.indexOf(p, im); if(k < 0) k = im; parcaYer.push([k, k + p.length]); im = k + p.length; }); }
+    if(!parcaYer){ parcaYer = []; var im = bas0; parcalar.forEach(function(p){ var k = N.indexOf(p, im); if(k < 0) k = im; parcaYer.push([k, k + p.length]); im = k + p.length; }); }
     cancelAnimationFrame(raf);
     var py = parcaYer[i] || [0, 0];
     (function dong(){
@@ -2703,8 +2722,16 @@ function vurguKur(el, onEk){
   };
   var telImlec = 0;
   v.telefon = function(cumleMetni){ var n = norm(cumleMetni); if(!n) return; var k = N.indexOf(n, telImlec); if(k < 0) k = N.indexOf(n); if(k < 0) return; telImlec = k + n.length; boya(k + 1); };
-  v.temizle = function(){ cancelAnimationFrame(raf); sp.forEach(function(s){ s.classList.remove("cvOk", "cvSimdi"); }); simdiki = -2; if(vurguAktif === v) vurguAktif = null; };
-  vurguAktif = v;
+  v.sonaErdi = function(){ v._bitti = true; };
+  // durunca: okunan son cümle "📍 Burada kaldın" olarak kalır (telefonu kapatsan da); sonuna kadar dinlenince işaret silinir
+  v.temizle = function(){
+    cancelAnimationFrame(raf); sp.forEach(function(s){ s.classList.remove("cvOk", "cvSimdi"); });
+    try{ if(v._bitti) localStorage.removeItem(anahtar); else if(sonOkunan >= 0) localStorage.setItem(anahtar, String(sonOkunan)); }catch(e){}
+    v._bitti = false; simdiki = -2; v.isaretle();
+    if(vurguAktif === v) vurguAktif = null;
+    if(v.degisti) try{ v.degisti(); }catch(e){}
+  };
+  if(!pasif) vurguAktif = v; else v.isaretle();
   return v;
 }
 var bbSesYolda = {};
@@ -2748,7 +2775,18 @@ function bbSesAl2(metin, stil, ak){
     .then(function(b){ if(!b || b.size < 1000) throw new Error("bos"); var u = URL.createObjectURL(b); bbSesBellek[ak] = u; sesSakla(ak, b); return u; });
 }
 function bbOku(t){ sesOku(t, "nine"); }
-function bbOkuEl(elId){ var el = document.getElementById(elId); if(!el || !el.textContent.trim()) return; bbSusTTS(); var v = vurguKur(el, ""); sesOku(v.t, "nine", v.temizle, null, 0, v); }
+function bbOkuEl(elId, devam){ var el = document.getElementById(elId); if(!el || !el.textContent.trim()) return; bbSusTTS();
+  var v = el._v || vurguKur(el, "", true); el._v = v; vurguAktif = v;
+  var metin = v.metin(devam ? v.kaldi() : -1);
+  sesOku(metin, "nine", function(){ v.temizle(); bbDevamCiz(elId); }, null, 0, v); bbDevamCiz(elId, true); }
+function bbDevamCiz(elId, gizle){   // babaanne: büyük "Kaldığın yerden devam" düğmesi
+  var el = document.getElementById(elId); if(!el) return; var v = el._v || vurguKur(el, "", true); el._v = v;
+  var eski = document.getElementById(elId+"Devam"); if(eski) eski.remove();
+  if(gizle || v.kaldi() < 0) return;
+  var b = document.createElement("button"); b.className = "bbDinle bbAlt"; b.id = elId+"Devam"; b.innerHTML = "▶️ Kaldığın yerden devam";
+  var dinle = el.parentNode.querySelector(".bbDinle"); (dinle || el).insertAdjacentElement("afterend", b);
+  b.onclick = function(){ bbOkuEl(elId, true); };
+}
 /* her yerde sesli okuma: stil "nine" (babaanne: yavaş, şefkatli) ya da "normal". bitince bitti() çağrılır */
 function sesOku(t, stil, bitti, hata, bas, izle){
   // ses parça parça gelir. Bir parça gelmezse 2 kez daha denenir; yine gelmezse ORTADA telefon sesine geçilmez:
@@ -2764,12 +2802,12 @@ function sesOku(t, stil, bitti, hata, bas, izle){
       if(i + 2 < parcalar.length) bbSesAl(parcalar[i + 2], stil).catch(function(){});   // bir sonrakini de önden hazırla
       var a = new Audio(u); bbCalan = a;
       if(izle && izle.izle) try{ izle.izle(i, a, parcalar); }catch(e){}
-      a.onended = function(){ if(sira !== bbSesSira) return; i++; if(sonraki) cal(sonraki); else sesBitti(); };
+      a.onended = function(){ if(sira !== bbSesSira) return; i++; if(sonraki) cal(sonraki); else { if(izle && izle.sonaErdi) izle.sonaErdi(); sesBitti(); } };
       return a.play();
     }).catch(function(){
       if(sira !== bbSesSira) return;
       if(i === 0 && !bas || sesLimitDolu()){   // hiç başlayamadı ya da bugünkü limit doldu: telefonun sesiyle (vurguyla) oku
-        bbOkuTelefon(parcalar.slice(i).join(" "), stil === "normal" ? 1 : .88, function(){ if(sira === bbSesSira) sesBitti(); }, izle && izle.telefon);
+        bbOkuTelefon(parcalar.slice(i).join(" "), stil === "normal" ? 1 : .88, function(){ if(sira === bbSesSira){ if(izle && izle.sonaErdi) izle.sonaErdi(); sesBitti(); } }, izle && izle.telefon);
         return;
       }
       sesBittiFn = null; bbSesSira++;   // ortada koptu: dur, sesi değiştirme
