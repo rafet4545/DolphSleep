@@ -401,7 +401,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 35;
+var SURUM = 36;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -2626,30 +2626,29 @@ function bbYenidenYorumla(id){
 
 /* ---------- ses kaydı (konuşmayı yazıya çevirme) ---------- */
 function bbKayitBasla(){
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ toast("Bu telefonda sesle yazma çalışmıyor. Chrome'u güncelle."); return; }
   bbSusTTS(); bbYazi = ""; bbDinliyor = true; bbIptal = false;
   var e = document.getElementById("bbEkran");
-  e.innerHTML = bbUst()+'<div class="bbDinliyor"><div class="bbNokta" id="bbSeviye"></div><p class="bbBuyuk"><b>Seni dinliyorum…</b><br>Rüyanı anlat, bitince aşağıdaki düğmeye bas.</p><p class="bbBuyuk" id="bbSure" style="opacity:.7;margin-top:6px">0:00</p></div>'+
+  e.innerHTML = bbUst()+'<div class="bbDinliyor"><div class="bbNokta"></div><p class="bbBuyuk"><b>Seni dinliyorum…</b><br>Rüyanı anlat, bitince aşağıdaki düğmeye bas.</p></div>'+
+    '<div class="bbKart"><p class="bbBuyuk" id="bbCanli" style="min-height:120px;opacity:.9"></p></div>'+
     '<button class="bbMik bbBitti" id="bbBitti"><span>✅</span>Bitti</button><button class="bbGeri" id="bbVaz" style="margin-top:14px">Vazgeç</button>';
   bbBagLogo();
-  var kayit = null;
-  sesKayit({ seviye:function(v, ms){ var n = document.getElementById("bbSeviye"), t = document.getElementById("bbSure"); if(n) n.style.transform = "scale("+(1+v*.6).toFixed(2)+")"; if(t) t.textContent = sureYazi(ms); },
-             durdu:function(){ var b = document.getElementById("bbBitti"); if(b) b.click(); } })
-    .then(function(k){ if(!bbDinliyor){ k.vazgec(); return; } kayit = k; bbKayit = k; })
-    .catch(function(err){ bbDinliyor = false; toast(err && err.name === "NotAllowedError" ? "Mikrofon izni gerekli" : "Mikrofon açılamadı"); bbAna(); });
-  document.getElementById("bbVaz").onclick = function(){ bbDinliyor = false; if(kayit) kayit.vazgec(); bbAna(); };
+  var son = "", ara = "";
+  function goster(){ var c = document.getElementById("bbCanli"); if(c) c.textContent = (son+" "+ara).trim(); }
+  function yeni(){
+    var r = new SR(); r.lang = "tr-TR"; r.continuous = true; r.interimResults = true;
+    r.onresult = function(ev){ ara = ""; for(var i = ev.resultIndex; i < ev.results.length; i++){ var t = ev.results[i][0].transcript; if(ev.results[i].isFinal) son = (son+" "+t).trim(); else ara += t; } goster(); };
+    r.onerror = function(ev){ if(ev.error === "not-allowed" || ev.error === "service-not-allowed"){ bbDinliyor = false; toast("Mikrofon izni gerekli"); bbAna(); } };
+    r.onend = function(){ if(bbDinliyor) try{ bbKayit = yeni(); bbKayit.start(); }catch(e){} };   // Android sessizlikte durur: devam ettir
+    return r;
+  }
+  try{ bbKayit = yeni(); bbKayit.start(); }catch(err){ toast("Mikrofon açılamadı"); bbAna(); return; }
+  document.getElementById("bbVaz").onclick = function(){ bbDinliyor = false; try{ bbKayit.abort(); }catch(e){} bbAna(); };
   document.getElementById("bbBitti").onclick = function(){
-    if(!kayit) return; bbDinliyor = false;
-    kayit.dur().then(bbCevir);
+    bbDinliyor = false; try{ bbKayit.stop(); }catch(e){}
+    setTimeout(function(){ bbYazi = (son+" "+ara).trim(); bbYorumla(bbYazi); }, 700);
   };
-}
-function bbCevir(blob){
-  var e = document.getElementById("bbEkran");
-  e.innerHTML = bbUst()+'<div class="bbDinliyor"><div class="bbNokta bbDon"></div><p class="bbBuyuk"><b>Dinledim.</b><br>Söylediklerini yazıya geçiriyorum…</p></div>';
-  bbBagLogo();
-  sesiYaziyaCevir(blob).then(function(m){ bbYazi = m; bbYorumla(m); }).catch(function(){
-    e.innerHTML = bbUst()+'<p class="bbBuyuk" style="text-align:center;margin-top:30px">İnternette bir sorun oldu. Kaydın duruyor, tekrar deneyelim.</p><button class="bbMik" id="bbTekrar"><span>🔄</span>Tekrar dene</button><button class="bbGeri" id="bbVaz">Geri</button>';
-    bbBagLogo(); document.getElementById("bbTekrar").onclick = function(){ bbCevir(blob); }; document.getElementById("bbVaz").onclick = bbAna;
-  });
 }
 function bbYorumla(metin){
   var e = document.getElementById("bbEkran");
@@ -2934,37 +2933,47 @@ function sesiYaziyaCevir(blob, ilerleme){
 }
 function sureYazi(ms){ var s = Math.floor(ms/1000); return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2); }
 
-/* ---------- sesle yazma: her yazı kutusunda küçük 🎤 → konuş → bitince yazıya çevrilip kutuya eklenir ---------- */
+/* ---------- sesle yazma: her yazı kutusunda küçük 🎤, konuştukça kelime kelime anında yazılır ----------
+   Bitince "✨ Düzelt" çıkar: basılırsa sadece söylenen kısım (yazı olarak) Gemini'ye gider, yanlış duyulan kelimeler düzeltilir. */
 var sesAktif = null;
-function sesDurdur(){ if(!sesAktif) return; var s = sesAktif; sesAktif = null; if(s.k) s.k.vazgec(); s.btn.classList.remove("on"); s.btn.disabled = false; s.btn.innerHTML = "🎤 Sesle yaz"; }
-function sesYaziEkle(ta, metin){
-  if(!metin) return; var v = ta.value; ta.value = v + (v && !/\s$/.test(v) ? " " : "") + metin;
-  ta.dispatchEvent(new Event("input", { bubbles:true })); ta.scrollTop = ta.scrollHeight;
-}
-function sesGonder(s, blob){
-  var b = s.btn; b.classList.remove("on"); b.disabled = true; b.innerHTML = '<span class="sesNokta" style="background:#9fb4ff"></span>Yazıya çeviriyor…';
-  sesiYaziyaCevir(blob, function(i, n){ if(n > 1) b.innerHTML = '<span class="sesNokta" style="background:#9fb4ff"></span>Yazıya çeviriyor… '+(i+1)+'/'+n; }).then(function(m){
-    if(sesAktif === s) sesAktif = null;
-    b.disabled = false; b.innerHTML = "🎤 Sesle yaz"; b.onclick = function(e){ e.preventDefault(); sesBasla(s.ta, b); };
-    if(!m){ toast("Konuşma duyulmadı"); return; }
-    if(document.body.contains(s.ta)) sesYaziEkle(s.ta, m); titre(15);
-  }).catch(function(e){
-    if(sesAktif === s) sesAktif = null;
-    b.disabled = false; b.innerHTML = "🔁 Yazıya çeviremedim · tekrar dene";
-    toast(/kota/.test(e && e.message) ? "Yapay zekâ kotası doldu, biraz sonra dene" : "İnternet ya da sunucu sorunu: tekrar dene");
-    b.onclick = function(ev){ ev.preventDefault(); sesAktif = s; sesGonder(s, blob); };   // kayıt kaybolmaz
-  });
+function sesDurdur(){ if(!sesAktif) return; var s = sesAktif; sesAktif = null; s.calis = false; try{ s.r.stop(); }catch(e){} s.btn.classList.remove("on"); s.btn.innerHTML = "🎤 Sesle yaz"; duzeltCiz(s); }
+function duzeltCiz(s){
+  var eski = s.btn.parentNode && s.btn.parentNode.querySelector(".duzeltBtn"); if(eski) eski.remove();
+  var soylenen = (s.son || "").trim(); if(soylenen.split(/\s+/).length < 2 || !document.body.contains(s.ta)) return;
+  var d = document.createElement("button"); d.className = "sesBtn duzeltBtn"; d.type = "button"; d.innerHTML = "✨ Düzelt";
+  s.btn.insertAdjacentElement("afterend", d);
+  var zam = setTimeout(function(){ d.remove(); }, 120000);
+  d.onclick = function(e){
+    e.preventDefault(); clearTimeout(zam); d.disabled = true; d.innerHTML = '<span class="sesNokta" style="background:#9fb4ff"></span>Düzeltiyor…';
+    soylenen = (s.son || "").trim();   // durduktan sonra son hali (ara sonuçlar düşmüş olabilir)
+    aiIste("sesduzelt", { metin:soylenen }).then(function(j){
+      var yeni = String((j && j.metin) || "").trim(), ta = s.ta, k = ta.value.lastIndexOf(soylenen);
+      if(!yeni){ toast("Düzeltilecek bir şey bulunamadı"); d.remove(); return; }
+      if(k < 0){ toast("Yazı değişmiş, düzeltme eklenemedi"); d.remove(); return; }
+      ta.value = ta.value.slice(0, k) + yeni + ta.value.slice(k + soylenen.length);
+      ta.dispatchEvent(new Event("input", { bubbles:true })); d.remove(); toast(yeni === soylenen ? "Hata bulunmadı ✓" : "Düzeltildi ✓"); titre(15);
+    }).catch(function(e){ d.disabled = false; d.innerHTML = "✨ Düzelt"; toast(aiHataYazi(e)); });
+  };
 }
 function sesBasla(ta, btn){
-  if(sesAktif){ var ayni = sesAktif.ta === ta; if(ayni && sesAktif.k && !sesAktif.gonderiliyor){ var s0 = sesAktif; s0.gonderiliyor = true; s0.k.dur().then(function(blob){ sesGonder(s0, blob); }); return; } sesDurdur(); if(ayni) return; }
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ toast("Bu tarayıcı sesle yazmayı desteklemiyor"); return; }
+  if(sesAktif){ var ayni = sesAktif.ta === ta; sesDurdur(); if(ayni) return; }
   bbSusTTS();
-  var s = { ta:ta, btn:btn }; sesAktif = s;
-  btn.classList.add("on"); btn.innerHTML = '<span class="sesNokta"></span>Mikrofon açılıyor…';
-  sesKayit({ seviye:function(v, ms){ if(sesAktif === s && !s.gonderiliyor){ btn.innerHTML = '<span class="sesNokta" style="transform:scale('+(1+v*1.2).toFixed(2)+')"></span>'+sureYazi(ms)+' · bitir'; } },
-             durdu:function(){ if(sesAktif === s && !s.gonderiliyor) btn.click(); } }).then(function(k){
-    if(sesAktif !== s){ k.vazgec(); return; }
-    s.k = k; titre(10);
-  }).catch(function(e){ sesAktif = null; btn.classList.remove("on"); btn.innerHTML = "🎤 Sesle yaz"; toast(e && e.name === "NotAllowedError" ? "Mikrofon izni gerekli" : "Mikrofon açılamadı"); });
+  var eski = btn.parentNode && btn.parentNode.querySelector(".duzeltBtn"); if(eski) eski.remove();
+  var bas = ta.value, son = "";
+  if(bas && !/\s$/.test(bas)) bas += " ";
+  var s = { ta:ta, btn:btn, calis:true, son:"" }; sesAktif = s;
+  btn.classList.add("on"); btn.innerHTML = '<span class="sesNokta"></span>Dinliyorum… durdur';
+  function yaz(ara){ ta.value = bas + son + (ara ? (son && !/\s$/.test(son) ? " " : "") + ara : ""); s.son = son + (ara ? " " + ara : ""); ta.dispatchEvent(new Event("input", { bubbles:true })); ta.scrollTop = ta.scrollHeight; }
+  function yeni(){
+    var r = new SR(); r.lang = "tr-TR"; r.continuous = true; r.interimResults = true;
+    r.onresult = function(ev){ var ara = ""; for(var i = ev.resultIndex; i < ev.results.length; i++){ var t = ev.results[i][0].transcript; if(ev.results[i].isFinal){ son = (son + (son && !/\s$/.test(son) ? " " : "") + t.trim()); } else ara += t; } yaz(ara.trim()); };
+    r.onerror = function(ev){ if(ev.error === "not-allowed" || ev.error === "service-not-allowed"){ toast("Mikrofon izni gerekli"); sesDurdur(); } };
+    r.onend = function(){ yaz(""); if(s.calis && document.body.contains(ta)) try{ s.r = yeni(); s.r.start(); }catch(e){ sesDurdur(); } else if(sesAktif === s) sesDurdur(); };
+    return r;
+  }
+  try{ s.r = yeni(); s.r.start(); titre(10); }catch(e){ sesDurdur(); toast("Mikrofon açılamadı"); }
 }
 function sesEkle(ta){
   if(ta.getAttribute("data-ses") || ta.id === "kMet") return; ta.setAttribute("data-ses", "1");
