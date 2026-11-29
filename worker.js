@@ -188,7 +188,8 @@ async function isYaz(uid, id, token, gorev, c, anahtar) {
 
 /* ---------- sesli okuma (babaanne modu): Gemini TTS, doğal kadın sesi ---------- */
 const SES_MODELLER = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
-const SES_SES = "Sulafat";   // sıcak kadın sesi
+const SES_SES = "Sulafat";
+let SES_IYI = 0;   // bu Worker örneğinde en son çalışan deneme   // sıcak kadın sesi
 const SES_STIL_NORMAL = "Rahat, doğal ve net bir kadın sesiyle, normal hızda, bir hikâye anlatır gibi akıcı oku. Doğal Türkçe vurgu ve tonlama kullan, cümle aralarında kısa duraklamalar yap.";
 const SES_STIL = "Yaşlı bir hanımefendiye okuyorsun. Sakin, sıcak ve şefkatli bir kadın sesiyle, normalden biraz yavaş, her kelimeyi açık ve net telaffuz ederek, doğal Türkçe vurgu ve tonlamayla oku. Cümle aralarında kısa doğal duraklamalar yap.";
 function wavYap(pcm, hz) {
@@ -231,8 +232,11 @@ async function ses(req, env) {
   let son;
   // önce asıl ayar; olmazsa başka model / bilinen ses / stilsiz dene
   const denemeler = [[SES_MODELLER[0], SES_SES, stil], [SES_MODELLER[0], "Kore", stil], [SES_MODELLER[1], SES_SES, stil], [SES_MODELLER[1], "Kore", null]];
-  for (const [m, sa, st] of denemeler) {
-    try { const wav = await sesUret(env, m, metin, sa, st); return new Response(wav, { headers: { "content-type": "audio/wav", "cache-control": "no-store" } }); }
+  // en son çalışan ayarı önce dene (her seferinde baştan başarısız denemelerle vakit kaybetme)
+  const sira = SES_IYI > 0 ? [SES_IYI].concat(denemeler.map((_, i) => i).filter((i) => i !== SES_IYI)) : denemeler.map((_, i) => i);
+  for (const i of sira) {
+    const [m, sa, st] = denemeler[i];
+    try { const wav = await sesUret(env, m, metin, sa, st); SES_IYI = i; return new Response(wav, { headers: { "content-type": "audio/wav", "cache-control": "no-store" } }); }
     catch (e) { son = e; if (e.durum === 401 || e.durum === 403 || e.durum === 429) break; }
   }
   return json({ hata: "ses", detay: String(son && son.message || "") }, 502);

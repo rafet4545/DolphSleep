@@ -395,7 +395,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 30;
+var SURUM = 31;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -1430,7 +1430,7 @@ function ruyaDetay(id){
     ((x.etiket || []).length ? '<div class="etiketS">'+x.etiket.map(function(e){ return '<span>'+esc(R_ETAD[e] || e)+'</span>'; }).join("")+'</div>' : '')+
     '<div class="ruyaMetin">'+(esc(x.metin) || '<span style="color:var(--soluk)">Yazı yok.</span>')+'</div>'+
     (x.metin ? dinleHtml("rDinle", "Rüyamı dinle") : '')+
-    (x.ham && x.ham !== x.metin ? '<details class="bilgiK"><summary>Orijinal notum</summary><div class="ruyaMetin" style="font-size:14px">'+esc(x.ham)+'</div></details>' : '')+
+    (x.ham && x.ham !== x.metin ? '<details class="bilgiK"><summary>Orijinal notum</summary><div class="ruyaMetin" style="font-size:14px">'+esc(x.ham)+'</div><button class="ikinci" id="hamDuz" style="margin-top:8px">✏️ Orijinali düzenle</button></details>' : '')+
     '<div id="yorumKutu">'+yorumHtml(x, gun)+'</div>'+
     '<button class="ikinci" id="rPay" style="margin-top:12px">📤 Paylaş</button>'+
     '<div class="ikiBtn"><button class="ikinci" id="rDuz">✏️ Düzenle</button><button class="ikinci" id="rSil" style="color:var(--kirmizi)">🗑 Sil</button></div><button class="ana" id="tm" style="margin-top:10px">Kapat</button>';
@@ -1439,9 +1439,45 @@ function ruyaDetay(id){
   var sb = document.getElementById("rSil"), onay = false;
   sb.onclick = function(){ ruyaCope(id); kapat(); ruyaCiz(); toast("🗑 Çöp kutusuna taşındı (Ayarlar)"); };
   yorumBagla(id, gun);
+  var hd = document.getElementById("hamDuz"); if(hd) hd.onclick = function(){ geriEkle(function(){ ruyaDetay(id); }); hamDuzenle(id); };
   dinleBagla("rDinle", function(){ return (x.baslik ? x.baslik+". " : "")+(x.metin || ""); });
   document.getElementById("rPay").onclick = function(){ geriEkle(function(){ ruyaDetay(id); }); ruyaPaylas(id); };
 }
+/* ---------- orijinal notu düzenleme: kaydedince istersen hikâye/özet de yeni haline göre yeniden yazılır ---------- */
+function hamDuzenle(id){
+  var x = rAcik[id], gun = (R.kayit[id] || {}).gun; if(!x) return;
+  if(!kilitAcikMi()){ toast("Önce rüyalarının kilidini aç"); return; }
+  sayfa.innerHTML = '<h3>✏️ Orijinal notum</h3><p>'+gunUzun(gun)+'</p><textarea class="yaziAlan" id="hamMet" style="min-height:220px">'+esc(x.ham || "")+'</textarea>'+
+    '<button class="ana" id="hamKay" style="margin-top:10px">Kaydet</button><button class="ikinci" id="tm">Vazgeç</button>';
+  ac(); document.getElementById("tm").onclick = function(){ history.back(); };
+  document.getElementById("hamKay").onclick = function(){
+    var m = document.getElementById("hamMet").value.trim();
+    if(m.length < 3){ toast("Not boş kalamaz"); return; }
+    if(m === (x.ham || "").trim()){ history.back(); return; }
+    var a = AI_AD[x.mod];
+    if(!a){ hamKaydet(id, gun, m, null); return; }
+    sayfa.innerHTML = '<h3>'+a[3]+'</h3><p>Orijinal notunu değiştirdin. Bu metin de yeni haline göre yeniden yazılsın mı?</p>'+
+      '<button class="ana" id="hamEvet">'+a[0]+' Evet, yeniden yaz</button><button class="ikinci" id="hamHayir">Hayır, sadece orijinali kaydet</button>';
+    ac();
+    document.getElementById("hamHayir").onclick = function(){ hamKaydet(id, gun, m, null); };
+    document.getElementById("hamEvet").onclick = function(){ hamYenidenYaz(id, gun, m, x.mod); };
+  };
+}
+function hamKaydet(id, gun, ham, yeni){
+  var x = rAcik[id]; if(!x) return;
+  var o = Object.assign({}, x, { ham:ham }, yeni || {});
+  if(yeni && o.yorum && o.yorum.metin) o.yorum = Object.assign({}, o.yorum, { eski:true });   // yorum eski metne göre yapılmıştı
+  return ruyaKaydet(id, gun, o).then(function(){ if(window.geriYigin) geriYigin.length = 0; ruyaDetay(id); if(aktifSekme===S_RUYA) ruyaAnaCizSessiz(); toast("Kaydedildi ✓"); });
+}
+function hamYenidenYaz(id, gun, ham, mod){
+  var a = AI_AD[mod]; perdeSabit = true;
+  sayfa.innerHTML = '<div class="canli"><div class="canliUst"><span class="nokta"></span><span>'+a[1]+'</span></div><div class="ruyaMetin" id="hamCanli"></div></div>';
+  ac();
+  aiAkis(mod, { metin:ham }, null, function(tum){ var e = document.getElementById("hamCanli"); if(e){ var o = aiAyristir(tum); e.textContent = o.metin || ""; } }).then(function(j){
+    perdeSabit = false; return hamKaydet(id, gun, ham, { metin:j.metin });
+  }).catch(function(e){ perdeSabit = false; toast(aiHataYazi(e)+" · Orijinal kaydedildi"); hamKaydet(id, gun, ham, null); });
+}
+
 /* ---------- normal modda dinleme: 🔊 düğmesi bas → okur, tekrar bas → susar ---------- */
 var dinleBtn = null;
 function dinleHtml(id, yazi){ return '<button class="dinleBtn" id="'+id+'">🔊 '+yazi+'</button>'; }
@@ -1450,14 +1486,21 @@ function dinleBagla(id, metinFn){
   b.onclick = function(){
     if(dinleBtn === b){ bbSusTTS(); return; }
     var t = metinFn(); if(!t){ toast("Okunacak yazı yok"); return; }
-    sesOku(t, "normal", function(){ b.classList.remove("on"); b.innerHTML = asil; if(dinleBtn === b) dinleBtn = null; });
-    dinleBtn = b; b.classList.add("on"); b.innerHTML = "⏹ Durdur";
+    baslat(t, 0);
   };
+  function baslat(t, bas){
+    sesOku(t, "normal", function(){ b.classList.remove("on"); b.innerHTML = asil; if(dinleBtn === b) dinleBtn = null; b.onclick = tikla; },
+      function(i){ if(dinleBtn === b) dinleBtn = null; b.classList.remove("on"); b.innerHTML = "⏯ Ses alınamadı · kaldığı yerden devam";
+        b.onclick = function(){ b.onclick = tikla; dinleBtn = b; b.classList.add("on"); b.innerHTML = "⏹ Durdur"; baslat(t, i); }; }, bas);
+    dinleBtn = b; b.classList.add("on"); b.innerHTML = "⏹ Durdur";
+  }
+  var tikla = b.onclick;
 }
 /* ---------- rüya yorumu (psikolojik, fal değil) ---------- */
 function oncekiGunVar(gun){ gHazir(); var d = gunGorunur(gunDoc(gunEkle(gun, -1))); return !!(d.anlar.length || d.kayitlar.length || d.kapanis); }
 function yorumHtml(x, gun){
   if(x.yorum && x.yorum.metin) return '<section class="kart yorumK"><h2>🔮 '+esc(x.yorum.baslik || "Rüyanın yorumu")+'</h2><div class="ruyaMetin" style="font-size:15px">'+esc(x.yorum.metin)+'</div>'+dinleHtml("yDinle", "Yorumu dinle")+
+    (x.yorum.eski ? '<p style="font-size:12.5px;margin:10px 0 0;color:var(--sari)">⚠️ Bu yorum rüyanın önceki haline göre yapıldı. Güncel haline göre yorum için aşağıdan yeniden yorumla.</p>' : '')+
     '<p style="font-size:12px;margin:10px 0 0">Bu bir yorum, kesin anlam değil. Rüyanın ne anlattığını en iyi sen bilirsin.</p><button class="ikinci" id="yYeniden" style="margin-top:10px">🔄 Yeniden yorumla</button></section>';
   return '<button class="bdtBtn" id="yBasla" style="margin-top:12px"><span>🔮</span><span>Rüyamı yorumla<small>Semboller, duygular ve hayatındaki olası karşılıkları</small></span><span class="ok">›</span></button>'+
     (oncekiGunVar(gun) ? '<label class="yorumGun"><input type="checkbox" id="yGun" checked> Önceki günümün kayıtlarını da hesaba kat ('+gunKisa(gunEkle(gun, -1))+')</label>' : '');
@@ -2585,14 +2628,30 @@ function bbSes(){ var v = (window.speechSynthesis && speechSynthesis.getVoices()
 /* Gemini ile doğal kadın sesi (Worker /api/ses). Metin cümle gruplarına bölünür, sırayla çalınır, sonraki parça önceden hazırlanır.
    Olmazsa telefonun kendi sesine düşer. Aynı metin tekrar istenirse bellekteki ses kullanılır. */
 var bbSesBellek = {}, bbSesSira = 0, bbCalan = null;
-function bbParcala(t){
-  var c = String(t).replace(/\s+/g, " ").trim().match(/[^.!?…]+[.!?…]*\s*/g) || [t], l = [], cur = "";
-  c.forEach(function(x){ if((cur + x).length > 450 && cur){ l.push(cur.trim()); cur = ""; } cur += x; });
+function bbParcala(t){   // ilk parça tek kısa cümle (hemen başlasın), sonrakiler giderek büyür
+  var c = String(t).replace(/\s+/g, " ").trim().match(/[^.!?…]+[.!?…]*\s*/g) || [t], l = [], cur = "", SINIR = [140, 260, 450];
+  c.forEach(function(x){
+    while(x.length > 450){ var k = x.lastIndexOf(" ", 400); if(k < 100) k = 400; if(cur.trim()){ l.push(cur.trim()); cur = ""; } l.push(x.slice(0, k).trim()); x = x.slice(k); }
+    var sin = SINIR[Math.min(l.length, SINIR.length - 1)];
+    if((cur + x).length > sin && cur.trim()){ l.push(cur.trim()); cur = ""; }
+    cur += x;
+    if(l.length === 0 && cur.length >= 40){ l.push(cur.trim()); cur = ""; }   // ilk cümle bitti: hemen ayrı parça
+  });
   if(cur.trim()) l.push(cur.trim()); return l;
+}
+var bbSesYolda = {};
+function sesAlTekrar(metin, stil, n){
+  return bbSesAl(metin, stil).catch(function(e){ if(n <= 0) throw e; return new Promise(function(r){ setTimeout(r, 900); }).then(function(){ return sesAlTekrar(metin, stil, n - 1); }); });
 }
 function bbSesAl(metin, stil){
   stil = stil || "nine"; var ak = stil+"|"+metin;
   if(bbSesBellek[ak]) return Promise.resolve(bbSesBellek[ak]);
+  if(bbSesYolda[ak]) return bbSesYolda[ak];   // aynı parça zaten isteniyor: ikinci kez isteme
+  var soz = bbSesAl2(metin, stil, ak); bbSesYolda[ak] = soz;
+  soz.then(function(){ delete bbSesYolda[ak]; }, function(){ delete bbSesYolda[ak]; });
+  return soz;
+}
+function bbSesAl2(metin, stil, ak){
   if(!kullanici) return Promise.reject(new Error("giris"));
   return kullanici.getIdToken().then(function(tok){
     return fetch("/api/ses", { method:"POST", headers:{ "content-type":"application/json", "authorization":"Bearer "+tok }, body:JSON.stringify({ metin:metin, stil:stil }) });
@@ -2601,29 +2660,41 @@ function bbSesAl(metin, stil){
 }
 function bbOku(t){ sesOku(t, "nine"); }
 /* her yerde sesli okuma: stil "nine" (babaanne: yavaş, şefkatli) ya da "normal". bitince bitti() çağrılır */
-function sesOku(t, stil, bitti){
-  if(!t){ if(bitti) bitti(); return; } bbSusTTS(); var sira = ++bbSesSira, parcalar = bbParcala(t), i = 0;
+function sesOku(t, stil, bitti, hata, bas){
+  // ses parça parça gelir. Bir parça gelmezse 2 kez daha denenir; yine gelmezse ORTADA telefon sesine geçilmez:
+  // okuma durur, hata(i) ile "kaldığı yerden devam" sunulur. Telefon sesi sadece en baştan hiç ses alınamazsa kullanılır.
+  if(!t){ if(bitti) bitti(); return; } bbSusTTS(); var sira = ++bbSesSira, parcalar = bbParcala(t), i = bas || 0;
+  if(i >= parcalar.length) i = 0;
   sesBittiFn = bitti || null;
-  var ilk = bbSesAl(parcalar[0], stil);
   function cal(p){
     if(sira !== bbSesSira) return;
     p.then(function(u){
       if(sira !== bbSesSira) return;
-      var sonraki = i + 1 < parcalar.length ? bbSesAl(parcalar[i + 1], stil) : null; if(sonraki) sonraki.catch(function(){});
+      var sonraki = i + 1 < parcalar.length ? sesAlTekrar(parcalar[i + 1], stil, 2) : null; if(sonraki) sonraki.catch(function(){});
+      if(i + 2 < parcalar.length) bbSesAl(parcalar[i + 2], stil).catch(function(){});   // bir sonrakini de önden hazırla
       var a = new Audio(u); bbCalan = a;
       a.onended = function(){ if(sira !== bbSesSira) return; i++; if(sonraki) cal(sonraki); else sesBitti(); };
       return a.play();
-    }).catch(function(){ if(sira === bbSesSira) bbOkuTelefon(parcalar.slice(i).join(" "), stil === "normal" ? 1 : .88); });
+    }).catch(function(){
+      if(sira !== bbSesSira) return;
+      if(i === 0 && !bas){   // hiç başlayamadı: telefonun sesiyle oku
+        bbOkuTelefon(parcalar.join(" "), stil === "normal" ? 1 : .88, function(){ if(sira === bbSesSira) sesBitti(); });
+        return;
+      }
+      sesBittiFn = null; bbSesSira++;   // ortada koptu: dur, sesi değiştirme
+      if(hata) hata(i); else toast("Ses alınamadı, tekrar dene");
+    });
   }
-  cal(ilk);
+  cal(sesAlTekrar(parcalar[i], stil, 2));
 }
 var sesBittiFn = null;
 function sesBitti(){ var f = sesBittiFn; sesBittiFn = null; if(f) try{ f(); }catch(e){} }
-function bbOkuTelefon(t, hiz){
-  if(!window.speechSynthesis || !t) return;
+function bbOkuTelefon(t, hiz, bitince){
+  if(!window.speechSynthesis || !t){ if(bitince) bitince(); return; }
   speechSynthesis.cancel();
   var parca = String(t).match(/[^.!?…]+[.!?…]*\s*/g) || [t];   // uzun metni cümle cümle oku (Android uzun metinde susabiliyor)
-  parca.forEach(function(p){ var u = new SpeechSynthesisUtterance(p.trim()); u.lang = "tr-TR"; u.rate = hiz || .88; u.pitch = 1; var v = bbSes(); if(v) u.voice = v; speechSynthesis.speak(u); });
+  parca.forEach(function(p, k){ var u = new SpeechSynthesisUtterance(p.trim()); u.lang = "tr-TR"; u.rate = hiz || .88; u.pitch = 1; var v = bbSes(); if(v) u.voice = v;
+    if(k === parca.length - 1 && bitince){ u.onend = bitince; u.onerror = bitince; } speechSynthesis.speak(u); });
 }
 function bbSusTTS(){ bbSesSira++; sesBitti(); try{ if(bbCalan){ bbCalan.pause(); bbCalan = null; } }catch(e){} try{ window.speechSynthesis && speechSynthesis.cancel(); }catch(e){} }
 if(window.speechSynthesis) try{ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = function(){}; }catch(e){}
