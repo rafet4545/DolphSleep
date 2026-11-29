@@ -187,9 +187,27 @@ async function isYaz(uid, id, token, gorev, c, anahtar) {
 }
 
 /* ---------- sesli okuma (babaanne modu): Gemini TTS, doğal kadın sesi ---------- */
-const SES_MODELLER = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+const SES_MODELLER = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"];
 const SES_SES = "Sulafat";
-let SES_IYI = 0;   // bu Worker örneğinde en son çalışan deneme   // sıcak kadın sesi
+let SES_IYI = 0;
+const SES_DENEMELER = (stil) => [
+  [SES_MODELLER[0], SES_SES, stil, "yeni"], [SES_MODELLER[0], SES_SES, stil, "eski"], [SES_MODELLER[0], "Kore", null, "eski"],
+  [SES_MODELLER[1], SES_SES, stil, "yeni"], [SES_MODELLER[1], SES_SES, stil, "eski"],
+  [SES_MODELLER[2], SES_SES, stil, "eski"], [SES_MODELLER[2], "Kore", null, "eski"], [SES_MODELLER[3], SES_SES, stil, "eski"],
+];
+// tanı: /api/sestest her denemeyi kısa bir metinle dener, sadece durum ve hata mesajını döndürür (ses yok, anahtar yok)
+let SES_TEST_SON = 0;
+async function sesTest(env) {
+  if (!env.GEMINI_KEY) return json({ hata: "anahtar-yok" }, 503);
+  if (Date.now() - SES_TEST_SON < 20000) return json({ hata: "biraz bekle" }, 429);
+  SES_TEST_SON = Date.now();
+  const sonuc = [];
+  for (const [m, sa, st, bc] of SES_DENEMELER(SES_STIL_NORMAL)) {
+    try { const w = await sesUret(env, m, "Merhaba.", sa, st, bc); sonuc.push({ model: m, ses: sa, bicim: bc, ok: true, bayt: w.length }); }
+    catch (e) { sonuc.push({ model: m, ses: sa, bicim: bc, ok: false, durum: e.durum || 0, hata: String(e.message || e).slice(0, 300) }); }
+  }
+  return json({ sonuc });
+}   // bu Worker örneğinde en son çalışan deneme   // sıcak kadın sesi
 const SES_STIL_NORMAL = "Rahat, doğal ve net bir kadın sesiyle, normal hızda, bir hikâye anlatır gibi akıcı oku. Doğal Türkçe vurgu ve tonlama kullan, cümle aralarında kısa duraklamalar yap.";
 const SES_STIL = "Yaşlı bir hanımefendiye okuyorsun. Sakin, sıcak ve şefkatli bir kadın sesiyle, normalden biraz yavaş, her kelimeyi açık ve net telaffuz ederek, doğal Türkçe vurgu ve tonlamayla oku. Cümle aralarında kısa doğal duraklamalar yap.";
 function wavYap(pcm, hz) {
@@ -198,15 +216,16 @@ function wavYap(pcm, hz) {
   d.setUint32(24, hz, true); d.setUint32(28, hz * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); yz(36, "data"); d.setUint32(40, pcm.length, true);
   const o = new Uint8Array(44 + pcm.length); o.set(new Uint8Array(h), 0); o.set(pcm, 44); return o;
 }
-async function sesUret(env, model, metin, sesAdi, stil) {
+// bicim "yeni": speech_metadata + voiceConfig.voice (3.8 belgesi) · "eski": prebuiltVoiceConfig.voiceName, stil metnin başında
+async function sesUret(env, model, metin, sesAdi, stil, bicim) {
   const ctrl = new AbortController(), zaman = setTimeout(() => ctrl.abort(), 45000);
   try {
     const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
       method: "POST", signal: ctrl.signal,
       headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
       body: JSON.stringify({
-        contents: [{ role: "user", parts: [stil ? { text: metin, speech_metadata: { style: stil } } : { text: metin }] }],
-        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { voice: sesAdi } } },
+        contents: [{ role: "user", parts: [bicim === "eski" ? { text: stil ? stil + " Şu metni oku:\n" + metin : metin } : (stil ? { text: metin, speech_metadata: { style: stil } } : { text: metin })] }],
+        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: bicim === "eski" ? { prebuiltVoiceConfig: { voiceName: sesAdi } } : { voice: sesAdi } } },
       }),
     });
     const j = await r.json().catch(() => ({}));
@@ -231,15 +250,16 @@ async function ses(req, env) {
   const stil = v.stil === "normal" ? SES_STIL_NORMAL : SES_STIL;
   let son;
   // önce asıl ayar; olmazsa başka model / bilinen ses / stilsiz dene
-  const denemeler = [[SES_MODELLER[0], SES_SES, stil], [SES_MODELLER[0], "Kore", stil], [SES_MODELLER[1], SES_SES, stil], [SES_MODELLER[1], "Kore", null]];
+  const denemeler = SES_DENEMELER(stil);
+  let kotaGordu = false;
   // en son çalışan ayarı önce dene (her seferinde baştan başarısız denemelerle vakit kaybetme)
   const sira = SES_IYI > 0 ? [SES_IYI].concat(denemeler.map((_, i) => i).filter((i) => i !== SES_IYI)) : denemeler.map((_, i) => i);
   for (const i of sira) {
-    const [m, sa, st] = denemeler[i];
-    try { const wav = await sesUret(env, m, metin, sa, st); SES_IYI = i; return new Response(wav, { headers: { "content-type": "audio/wav", "cache-control": "no-store" } }); }
-    catch (e) { son = e; if (e.durum === 401 || e.durum === 403 || e.durum === 429) break; }
+    const [m, sa, st, bc] = denemeler[i];
+    try { const wav = await sesUret(env, m, metin, sa, st, bc); SES_IYI = i; return new Response(wav, { headers: { "content-type": "audio/wav", "cache-control": "no-store" } }); }
+    catch (e) { son = e; if (e.durum === 429) kotaGordu = true; if (e.durum === 401 || e.durum === 403) break; }
   }
-  return json({ hata: "ses", detay: String(son && son.message || "") }, 502);
+  return json({ hata: kotaGordu ? "kota" : "ses", detay: String(son && son.message || "") }, 502);
 }
 
 /* ---------- konuşmayı yazıya çevirme: ses kaydı Gemini'ye gider, kelimesi kelimesine yazılır ---------- */
@@ -290,6 +310,7 @@ export default {
       if (req.method !== "POST") return json({ hata: "yontem" }, 405);
       try { return await yazi(req, env); } catch (e) { return json({ hata: "sunucu", detay: String(e && e.message || e) }, 500); }
     }
+    if (u.pathname === "/api/sestest") return await sesTest(env).catch((e) => json({ hata: String(e && e.message || e) }, 500));
     if (u.pathname === "/api/ses") {
       if (req.method !== "POST") return json({ hata: "yontem" }, 405);
       try { return await ses(req, env); } catch (e) { return json({ hata: "sunucu", detay: String(e && e.message || e) }, 500); }

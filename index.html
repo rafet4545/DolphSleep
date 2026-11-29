@@ -398,7 +398,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 32;
+var SURUM = 33;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -797,7 +797,7 @@ function fbYukle(){
     FBS = { A:A, F:F, auth:A.getAuth(app), db:F.getFirestore(app) };
     try{ FBS.auth.languageCode = "tr"; }catch(e){}
     A.getRedirectResult(FBS.auth).catch(function(e){ girisHata(e); });
-    A.onAuthStateChanged(FBS.auth, function(u){ authHazir = true; kullanici = u || null; if(!u){ try{ localStorage.removeItem("dolphsleep.girdi"); }catch(e){} } if(u && veri.uid && veri.uid !== u.uid){ veri = bosVeri(); yaz(false); } if(u){ veri.uid = u.uid; } girisKapisi(); if(u){ try{ localStorage.setItem("dolphsleep.girdi", "1"); }catch(e){} if(document.getElementById("gGir")) kapat(); bulutBasla(); } else { bulutDurum = "kapali"; } ciz(); });
+    A.onAuthStateChanged(FBS.auth, function(u){ authHazir = true; kullanici = u || null; if(!u){ try{ localStorage.removeItem("dolphsleep.girdi"); }catch(e){} } if(u && veri.uid && veri.uid !== u.uid){ veri = bosVeri(); yaz(false); } if(u){ veri.uid = u.uid; } girisKapisi(); bbAuthKontrol(); if(u){ try{ localStorage.setItem("dolphsleep.girdi", "1"); }catch(e){} if(document.getElementById("gGir")) kapat(); bulutBasla(); } else { bulutDurum = "kapali"; } ciz(); });
     return FBS;
   });
   fbSoz.catch(function(){ fbSoz = null; });
@@ -988,7 +988,7 @@ function bulutYukle(){
    Sadece aile hesaplarında: her gün kayıtların tam bir kopyası (uyku, rüya, gün; fotoğraflar hariç) şifreli olarak
    dolphsleepYedek/{e-posta}/gunluk/{gün} altına yazılır. Hesap ya da kayıtlar silinse de yedek kalır (kural silmeye izin vermez).
    Yedek, alındığı andaki şifreyle kilitli: geri getirmek için o şifre gerekir. */
-var AILE = ["turkoglurafetemre@gmail.com", "rafetemrecik@gmail.com", "ilknurdrk37@gmail.com"];
+var AILE = ["turkoglurafetemre@gmail.com", "sefikaturkoglu6@gmail.com", "ilknurdrk37@gmail.com"];
 function aileMail(){ var e = kullanici && kullanici.email ? kullanici.email.toLowerCase() : ""; return kullanici && kullanici.emailVerified && AILE.indexOf(e) >= 0 ? e : ""; }
 function yedekRef(gun){ return FBS.F.doc(FBS.db, "dolphsleepYedek", aileMail(), "gunluk", gun); }
 function yedekIndeksRef(){ return FBS.F.doc(FBS.db, "dolphsleepYedek", aileMail()); }
@@ -996,25 +996,37 @@ var yedekKirli = true, yedekZ = 0, yedekSonGun = "", yedekCalisiyor = false;
 function yedekSonra(){ if(!aileMail()) return; yedekKirli = true; clearTimeout(yedekZ); yedekZ = setTimeout(yedekAl, 8000); }
 function yedekAl(){
   if(!FBS || !aileMail() || hesapSiliniyor || yedekCalisiyor) return Promise.resolve();
-  if(!kilitli() || !KRIPTO.key || !R.kilit || !R.kilit.salt || !R.kilit.dog || !bulutBirlesti || !ozelYuklendi) return Promise.resolve();
+  var sifresiz = bbHesapMi() && !kilitli();   // babaanne: şifre yok, yedek de şifresiz (yine sadece o hesap okuyabilir)
+  if(!bulutBirlesti || !ozelYuklendi) return Promise.resolve();
+  if(!sifresiz && (!kilitli() || !KRIPTO.key || !R.kilit || !R.kilit.salt || !R.kilit.dog)) return Promise.resolve();
   gHazir(); if(Object.keys(G.bekleyen || {}).length) { yedekSonra(); return Promise.resolve(); }
   var bugun = isoGun(Date.now()); if(!yedekKirli && yedekSonGun === bugun) return Promise.resolve();
-  yedekCalisiyor = true; var key = KRIPTO.key, kl = { salt:R.kilit.salt, iter:R.kilit.iter, dog:R.kilit.dog };
+  yedekCalisiyor = true; var key = KRIPTO.key, kl = sifresiz ? null : { salt:R.kilit.salt, iter:R.kilit.iter, dog:R.kilit.dog };
   return rHazirla().then(function(){
     var ruyalar = Object.keys(rAcik).filter(function(id){ var k = R.kayit[id]; return k && !k.sil && rAcik[id] && !rAcik[id].bozuk; })
       .map(function(id){ return { id:id, gun:R.kayit[id].gun, cop:R.kayit[id].cop || 0, o:rAcik[id] }; });
     var gunler = {}; Object.keys(G.gunler).forEach(function(k){ gunler[k] = bsiz(G.gunler[k]); });
     var paket = { v:1, geceler:veri.geceler, hedef:veri.hedef || null, ruyalar:ruyalar, gunler:gunler };
     var n = { gece:veri.geceler.filter(function(g){ return !g.cop; }).length, ruya:ruyalar.filter(function(r){ return !r.cop; }).length, gun:Object.keys(gunler).length };
-    return sifrele(key, temiz(paket)).then(function(e){
-      if(e.ct.length > 950000) throw new Error("yedek çok büyük");
+    return (sifresiz ? Promise.resolve({ acik:JSON.stringify(temiz(paket)) }) : sifrele(key, temiz(paket)).then(function(e){ return { enc:e }; })).then(function(icerik){
+      if((icerik.acik || icerik.enc.ct).length > 950000) throw new Error("yedek çok büyük");
       var t = Date.now();
-      return FBS.F.setDoc(yedekRef(bugun), { t:t, enc:e, kilit:kl, n:n }).then(function(){
+      return FBS.F.setDoc(yedekRef(bugun), Object.assign({ t:t, kilit:kl, n:n }, icerik)).then(function(){
         var l = {}; l[bugun] = { t:t, n:n };
         return FBS.F.setDoc(yedekIndeksRef(), { liste:l }, { merge:true });
       });
     }).then(function(){ yedekKirli = false; yedekSonGun = bugun; });
   }).catch(function(e){ try{ console.warn("yedek", e); }catch(_){} }).then(function(){ yedekCalisiyor = false; });
+}
+var bbOtoDenendi = false;
+function bbOtoGeriYukle(){
+  if(bbOtoDenendi || !bbHesapMi() || kilitli() || !FBS) return; bbOtoDenendi = true;
+  var var_ = Object.keys(R.kayit).some(function(id){ return !R.kayit[id].sil && !R.kayit[id].cop; }); if(var_) return;
+  FBS.F.getDoc(yedekIndeksRef()).then(function(d){
+    var l = (d.exists() && d.data().liste) || {}, g = Object.keys(l).sort().reverse().filter(function(k){ return l[k].n && l[k].n.ruya > 0; })[0];
+    if(!g) return; return FBS.F.getDoc(yedekRef(g)).then(function(x){ var y = x.exists() ? x.data() : null; if(!y || !y.acik) return;
+      return yedekBirlestir(JSON.parse(y.acik)).then(function(){ if(babaanneMi()) bbAna(); }); });
+  }).catch(function(){});
 }
 document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden" && yedekKirli && aileMail()){ clearTimeout(yedekZ); yedekAl(); } });
 
@@ -1043,6 +1055,7 @@ function yedekSifreSor(gun){
     FBS.F.getDoc(yedekRef(gun)).then(function(d){
       if(!d.exists()) throw new Error("yok");
       var y = d.data();
+      if(y.acik) return JSON.parse(y.acik);
       return anahtarTuret(sif, y.kilit.salt, y.kilit.iter).then(function(k){
         return coz(k, y.kilit.dog).then(function(o){ if(o !== "dolphsleep-ok") throw new Error("sifre"); return coz(k, y.enc); }, function(){ throw new Error("sifre"); });
       });
@@ -1297,7 +1310,7 @@ function ozelSenk(){
     });
     gYaz();
     if(KRIPTO.key) gunCoz(); else Object.keys(G.gunler).forEach(function(k){ if(!G.gunler[k].b) gBulutaYaz(k); });
-    ozelYuklendi = true; kapiKontrol(); fotoBekleyenYukle(); yedekSonra();
+    ozelYuklendi = true; kapiKontrol(); fotoBekleyenYukle(); yedekSonra(); bbOtoGeriYukle();
     if(aktifSekme===S_RUYA) ruyaCiz(); if(aktifSekme===S_GUN) gunCiz();
   }).catch(ozelHata);
 }
@@ -1490,7 +1503,7 @@ function dinleBagla(id, onEkFn, elId){
   function baslat(v, bas){
     sesOku(v.t, "normal", bitir(v),
       function(i){ if(dinleBtn === b) dinleBtn = null; b.classList.remove("on"); b.innerHTML = "⏯ Ses alınamadı · kaldığı yerden devam";
-        b.onclick = function(){ b.onclick = tikla; if(vurguAktif !== v) vurguAktif = v; dinleBtn = b; b.classList.add("on"); b.innerHTML = "⏹ Durdur"; baslat(v, i); }; }, bas, v.izle);
+        b.onclick = function(){ b.onclick = tikla; if(vurguAktif !== v) vurguAktif = v; dinleBtn = b; b.classList.add("on"); b.innerHTML = "⏹ Durdur"; baslat(v, i); }; }, bas, v);
     dinleBtn = b; b.classList.add("on"); b.innerHTML = "⏹ Durdur";
   }
   function tikla(){
@@ -2146,6 +2159,7 @@ function kapiKontrol(){
   var k = document.getElementById("kapi"); if(!k) return;
   var d;
   if(!kullanici) d = "";
+  else if(bbHesapMi()){ d = (kilitli() && !KRIPTO.key && anahtarYuklendi) ? "gir" : ""; if(d === "" ) setTimeout(bbAuthKontrol, 0); }   // eski şifre açılınca bir daha sorulmaz
   else if(!gizlilikOk()) d = profilYuklendi ? "onay" : "bekle";
   else if(!kilitli()) d = (ozelYuklendi || (R && R.kilit)) ? "kur" : "bekle";
   else if(!KRIPTO.key) d = anahtarYuklendi ? "gir" : "bekle";
@@ -2263,6 +2277,7 @@ function hesapSilSayfa(){
   };
 }
 function hesapSil(){
+  if(bbHesapMi()) return;   // babaannenin hesabı silinemez
   var F = FBS.F, uid = kullanici.uid; hesapSiliniyor = true; clearTimeout(bulutZ);
   F.setDoc(F.doc(FBS.db, "dolphsleepSilinen", rid()), { t:Date.now() }).catch(function(){})   // isimsiz: sadece silinme zamanı
   .then(function(){ return Promise.all(["ruyalar","gunler","ozel","isler","foto"].map(function(kol){ return F.getDocs(altKol(kol)).then(function(q){ return Promise.all(q.docs.map(function(d){ return F.deleteDoc(d.ref); })); }); }))
@@ -2485,12 +2500,25 @@ function hedefSayfa(){ sayfa.innerHTML = hedefFormHtml(false); ac(); hedefFormBa
 /* ================= BABAANNE MODU =================
    Logoya 20 dokunuş + PIN → sadece sesli rüya: anlat, yorumlansın, sesli okunsun, eski rüyaları dinle.
    PIN kodda açık yazmaz, sadece SHA-256 özeti durur. Mod sadece bu cihazda açılır. */
-var BB_KEY = "dolphsleep.babaanne", BB_OZET = "5696416473f442b3300383656d6ada9a8b9b9c37e77089c61ccad6cf6c939d70", BB_MAIL = "rafetemrecik@gmail.com";
-function babaanneMi(){ try{ return localStorage.getItem(BB_KEY) === "1"; }catch(e){ return false; } }
+var BB_KEY = "dolphsleep.babaanne", BB_OZET = "5696416473f442b3300383656d6ada9a8b9b9c37e77089c61ccad6cf6c939d70", BB_MAIL = "sefikaturkoglu6@gmail.com";
+/* babaanne modu: sefikaturkoglu6 hesabında HER ZAMAN açık (şifresiz, çıkışı yok).
+   Gizli PIN ile mod sadece admin hesabında açılabilir; başka hiçbir hesap/cihaz giremez. */
+function bbHesapMi(){ return !!(kullanici && kullanici.email && kullanici.email.toLowerCase() === BB_MAIL && kullanici.emailVerified !== false); }
+function bbBayrak(){ try{ return localStorage.getItem(BB_KEY) === "1"; }catch(e){ return false; } }
+function babaanneMi(){ if(bbHesapMi()) return true; if(!bbBayrak()) return false; if(!authHazir) return true; return adminMi(); }
+var bbKilitKalkti = false;
+function bbAuthKontrol(){
+  if(bbHesapMi()){
+    if(!document.documentElement.classList.contains("babaanne")) bbBaslat();
+    if(kilitli() && KRIPTO.key && !bbKilitKalkti){ bbKilitKalkti = true; kilitKaldir().then(function(){ bbAna(); }).catch(function(){ bbKilitKalkti = false; }); }   // eski şifre varsa bir kez kaldır
+    return;
+  }
+  if(bbBayrak() && authHazir && !adminMi()){ try{ localStorage.removeItem(BB_KEY); }catch(e){} if(document.documentElement.classList.contains("babaanne")) location.reload(); }
+}
 function bbOzet(t){ return crypto.subtle.digest("SHA-256", new TextEncoder().encode("dolphsleep-bb:"+t)).then(function(b){ return Array.from(new Uint8Array(b)).map(function(x){ return ("0"+x.toString(16)).slice(-2); }).join(""); }); }
 /* 20 dokunuş sayacı (aralar 1.5 sn'den kısa olmalı) */
 var bbSay = 0, bbSon = 0;
-function bbDokun(){ var t = Date.now(); bbSay = (t - bbSon < 1500) ? bbSay + 1 : 1; bbSon = t; if(bbSay >= 20){ bbSay = 0; bbPinSor(); } }
+function bbDokun(){ if(!adminMi()) return; var t = Date.now(); bbSay = (t - bbSon < 1500) ? bbSay + 1 : 1; bbSon = t; if(bbSay >= 20){ bbSay = 0; bbPinSor(); } }
 (function(){ var l = document.querySelector("header .logo img") || document.querySelector(".logo img"); if(l) l.addEventListener("click", bbDokun); })();
 function bbPinSor(){
   var acik = babaanneMi(), d = document.createElement("div"); d.id = "bbPin";
@@ -2501,10 +2529,10 @@ function bbPinSor(){
   function dene(){ bbOzet(i.value).then(function(o){
     if(o !== BB_OZET){ i.value = ""; toast("Şifre yanlış"); try{ navigator.vibrate && navigator.vibrate([60,40,60]); }catch(e){} return; }
     kapa();
+    if(!adminMi()){ toast("Babaanne modu sadece yönetici hesabında açılır"); return; }
     try{ if(acik) localStorage.removeItem(BB_KEY); else localStorage.setItem(BB_KEY, "1"); }catch(e){}
     if(acik){ toast("Babaanne modu kapandı"); setTimeout(function(){ location.reload(); }, 600); return; }
     toast("Babaanne modu açıldı 👵");
-    if(!kullanici) girisYap(BB_MAIL);
     bbBaslat();
   }); }
   document.getElementById("bbPinOk").onclick = dene; i.onkeydown = function(e){ if(e.key === "Enter") dene(); };
@@ -2673,19 +2701,36 @@ function vurguKur(el, onEk){
       if(!a.ended) raf = requestAnimationFrame(dong);
     })();
   };
+  var telImlec = 0;
+  v.telefon = function(cumleMetni){ var n = norm(cumleMetni); if(!n) return; var k = N.indexOf(n, telImlec); if(k < 0) k = N.indexOf(n); if(k < 0) return; telImlec = k + n.length; boya(k + 1); };
   v.temizle = function(){ cancelAnimationFrame(raf); sp.forEach(function(s){ s.classList.remove("cvOk", "cvSimdi"); }); simdiki = -2; if(vurguAktif === v) vurguAktif = null; };
   vurguAktif = v;
   return v;
 }
 var bbSesYolda = {};
 function sesAlTekrar(metin, stil, n){
-  return bbSesAl(metin, stil).catch(function(e){ if(n <= 0) throw e; return new Promise(function(r){ setTimeout(r, 900); }).then(function(){ return sesAlTekrar(metin, stil, n - 1); }); });
+  return bbSesAl(metin, stil).catch(function(e){ if(n <= 0 || (e && e.kalici)) throw e; return new Promise(function(r){ setTimeout(r, 900); }).then(function(){ return sesAlTekrar(metin, stil, n - 1); }); });
 }
+/* seslendirilen her parça telefonda (IndexedDB, ayrı veritabanı) saklanır: aynı metni tekrar dinlemek istek harcamaz */
+function sesDb(mod, f){ return new Promise(function(ok, no){ var r = indexedDB.open("dolphsleep-ses", 1); r.onupgradeneeded = function(){ r.result.createObjectStore("s"); }; r.onerror = function(){ no(r.error); };
+  r.onsuccess = function(){ var db = r.result, tx = db.transaction("s", mod), q = f(tx.objectStore("s")); tx.oncomplete = function(){ db.close(); ok(q && q.result); }; tx.onerror = function(){ db.close(); no(tx.error); }; }; }); }
+function sesAnahtar(ak){ return crypto.subtle.digest("SHA-256", new TextEncoder().encode(ak)).then(function(b){ return Array.from(new Uint8Array(b)).map(function(x){ return ("0"+x.toString(16)).slice(-2); }).join(""); }); }
+function sesSakla(ak, blob){ sesAnahtar(ak).then(function(h){ return sesDb("readwrite", function(st){ return st.put({ b:blob, t:Date.now() }, h); }); }).then(function(){
+  if(Math.random() < .05) sesDb("readwrite", function(st){ var c = st.openCursor(), sinir = Date.now() - 90*864e5; c.onsuccess = function(){ var x = c.result; if(!x) return; if((x.value.t || 0) < sinir) x.delete(); x.continue(); }; return null; }).catch(function(){});
+}).catch(function(){}); }
+function sesBul(ak){ return sesAnahtar(ak).then(function(h){ return sesDb("readonly", function(st){ return st.get(h); }); }).then(function(v){ return v && v.b && v.b.size > 1000 ? v.b : null; }).catch(function(){ return null; }); }
+/* Gemini ses limiti doldu mu? (kota Pasifik saatiyle gece yarısı sıfırlanır) bugün dolduysa doğrudan telefon sesi */
+function pasifikGun(){ try{ return new Date().toLocaleDateString("en-CA", { timeZone:"America/Los_Angeles" }); }catch(e){ return isoGun(Date.now()); } }
+function sesLimitDolu(){ try{ return localStorage.getItem("dolphsleep.sesLimit") === pasifikGun(); }catch(e){ return false; } }
+function sesLimitIsaretle(){ try{ localStorage.setItem("dolphsleep.sesLimit", pasifikGun()); }catch(e){} }
 function bbSesAl(metin, stil){
   stil = stil || "nine"; var ak = stil+"|"+metin;
   if(bbSesBellek[ak]) return Promise.resolve(bbSesBellek[ak]);
   if(bbSesYolda[ak]) return bbSesYolda[ak];   // aynı parça zaten isteniyor: ikinci kez isteme
-  var soz = bbSesAl2(metin, stil, ak); bbSesYolda[ak] = soz;
+  var soz = sesBul(ak).then(function(b){ if(b){ var u = URL.createObjectURL(b); bbSesBellek[ak] = u; return u; }
+    if(sesLimitDolu()){ var e = new Error("limit"); e.kalici = true; throw e; }
+    return bbSesAl2(metin, stil, ak); });
+  bbSesYolda[ak] = soz;
   soz.then(function(){ delete bbSesYolda[ak]; }, function(){ delete bbSesYolda[ak]; });
   return soz;
 }
@@ -2693,11 +2738,17 @@ function bbSesAl2(metin, stil, ak){
   if(!kullanici) return Promise.reject(new Error("giris"));
   return kullanici.getIdToken().then(function(tok){
     return fetch("/api/ses", { method:"POST", headers:{ "content-type":"application/json", "authorization":"Bearer "+tok }, body:JSON.stringify({ metin:metin, stil:stil }) });
-  }).then(function(r){ if(!r.ok) throw new Error("http"+r.status); return r.blob(); })
-    .then(function(b){ if(!b || b.size < 1000) throw new Error("bos"); var u = URL.createObjectURL(b); bbSesBellek[ak] = u; return u; });
+  }).then(function(r){
+    if(!r.ok) return r.json().catch(function(){ return {}; }).then(function(j){
+      var e = new Error("http"+r.status); e.kalici = r.status === 502 || r.status === 429;   // sunucu tüm ses ayarlarını denedi: tekrar sorma
+      if(j && j.hata === "kota"){ sesLimitIsaretle(); e.kalici = true; }
+      if(adminMi() && j && j.detay && !window.sesHataGosterildi){ window.sesHataGosterildi = 1; toast("Gemini ses hatası: "+String(j.detay).slice(0, 120)); }
+      throw e; });
+    return r.blob(); })
+    .then(function(b){ if(!b || b.size < 1000) throw new Error("bos"); var u = URL.createObjectURL(b); bbSesBellek[ak] = u; sesSakla(ak, b); return u; });
 }
 function bbOku(t){ sesOku(t, "nine"); }
-function bbOkuEl(elId){ var el = document.getElementById(elId); if(!el || !el.textContent.trim()) return; bbSusTTS(); var v = vurguKur(el, ""); sesOku(v.t, "nine", v.temizle, null, 0, v.izle); }
+function bbOkuEl(elId){ var el = document.getElementById(elId); if(!el || !el.textContent.trim()) return; bbSusTTS(); var v = vurguKur(el, ""); sesOku(v.t, "nine", v.temizle, null, 0, v); }
 /* her yerde sesli okuma: stil "nine" (babaanne: yavaş, şefkatli) ya da "normal". bitince bitti() çağrılır */
 function sesOku(t, stil, bitti, hata, bas, izle){
   // ses parça parça gelir. Bir parça gelmezse 2 kez daha denenir; yine gelmezse ORTADA telefon sesine geçilmez:
@@ -2712,13 +2763,13 @@ function sesOku(t, stil, bitti, hata, bas, izle){
       var sonraki = i + 1 < parcalar.length ? sesAlTekrar(parcalar[i + 1], stil, 2) : null; if(sonraki) sonraki.catch(function(){});
       if(i + 2 < parcalar.length) bbSesAl(parcalar[i + 2], stil).catch(function(){});   // bir sonrakini de önden hazırla
       var a = new Audio(u); bbCalan = a;
-      if(izle) try{ izle(i, a, parcalar); }catch(e){}
+      if(izle && izle.izle) try{ izle.izle(i, a, parcalar); }catch(e){}
       a.onended = function(){ if(sira !== bbSesSira) return; i++; if(sonraki) cal(sonraki); else sesBitti(); };
       return a.play();
     }).catch(function(){
       if(sira !== bbSesSira) return;
-      if(i === 0 && !bas){   // hiç başlayamadı: telefonun sesiyle oku
-        bbOkuTelefon(parcalar.join(" "), stil === "normal" ? 1 : .88, function(){ if(sira === bbSesSira) sesBitti(); });
+      if(i === 0 && !bas || sesLimitDolu()){   // hiç başlayamadı ya da bugünkü limit doldu: telefonun sesiyle (vurguyla) oku
+        bbOkuTelefon(parcalar.slice(i).join(" "), stil === "normal" ? 1 : .88, function(){ if(sira === bbSesSira) sesBitti(); }, izle && izle.telefon);
         return;
       }
       sesBittiFn = null; bbSesSira++;   // ortada koptu: dur, sesi değiştirme
@@ -2729,11 +2780,12 @@ function sesOku(t, stil, bitti, hata, bas, izle){
 }
 var sesBittiFn = null;
 function sesBitti(){ var f = sesBittiFn; sesBittiFn = null; if(f) try{ f(); }catch(e){} }
-function bbOkuTelefon(t, hiz, bitince){
+function bbOkuTelefon(t, hiz, bitince, cumleBasladi){
   if(!window.speechSynthesis || !t){ if(bitince) bitince(); return; }
   speechSynthesis.cancel();
   var parca = String(t).match(/[^.!?…]+[.!?…]*\s*/g) || [t];   // uzun metni cümle cümle oku (Android uzun metinde susabiliyor)
   parca.forEach(function(p, k){ var u = new SpeechSynthesisUtterance(p.trim()); u.lang = "tr-TR"; u.rate = hiz || .88; u.pitch = 1; var v = bbSes(); if(v) u.voice = v;
+    if(cumleBasladi) u.onstart = function(){ try{ cumleBasladi(p); }catch(e){} };
     if(k === parca.length - 1 && bitince){ u.onend = bitince; u.onerror = bitince; } speechSynthesis.speak(u); });
 }
 function bbSusTTS(){ bbSesSira++; sesBitti(); try{ if(bbCalan){ bbCalan.pause(); bbCalan = null; } }catch(e){} try{ window.speechSynthesis && speechSynthesis.cancel(); }catch(e){} }
