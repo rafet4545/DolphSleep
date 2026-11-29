@@ -40,6 +40,9 @@ header small{color:var(--soluk);font-size:13px}
 #fotoBak button{position:absolute;border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:48px;height:48px;font-size:26px;cursor:pointer}
 #fotoBak .fbKapa{top:calc(14px + env(safe-area-inset-top,0px));right:14px;font-size:20px}#fotoBak .sol{left:10px;top:50%}#fotoBak .sag{right:10px;top:50%}
 #fotoBak .fbSay{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);color:#fff;font-size:14px;opacity:.8}
+.cv{border-radius:5px;transition:background-color .35s,color .35s,box-shadow .35s;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.cv.cvOk{background:rgba(255,200,87,.13)}
+.cv.cvSimdi{background:linear-gradient(180deg,rgba(255,214,102,.42),rgba(255,184,46,.36));color:#fff8e6;box-shadow:0 0 0 2px rgba(255,200,87,.25)}
 .dinleBtn{display:inline-flex;align-items:center;gap:6px;margin:10px 0 0;border:1px solid var(--cizgi);background:rgba(159,180,255,.14);color:var(--yazi);border-radius:999px;padding:8px 16px;font-size:14px;font-family:inherit;cursor:pointer}
 .dinleBtn.on{background:rgba(255,92,108,.18);border-color:rgba(255,92,108,.6)}
 .sesBtn{display:inline-flex;align-items:center;gap:8px;margin:6px 0 4px auto;float:right;border:1px solid var(--cizgi);background:rgba(255,255,255,.06);color:var(--soluk);border-radius:999px;padding:7px 14px;font-size:13px;font-family:inherit;cursor:pointer}
@@ -395,7 +398,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 31;
+var SURUM = 32;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -1428,7 +1431,7 @@ function ruyaDetay(id){
   var p = R_PUAN[(x.puan || 3) - 1], mod = AI_AD[x.mod] ? " · "+AI_AD[x.mod][2] : x.mod==="duzen" ? " · ✨ AI düzenledi" : "";
   sayfa.innerHTML = '<h3>'+p[0]+' '+esc(x.baslik || "İsimsiz rüya")+'</h3><p>'+gunUzun(gun)+' · '+p[1]+mod+'</p>'+
     ((x.etiket || []).length ? '<div class="etiketS">'+x.etiket.map(function(e){ return '<span>'+esc(R_ETAD[e] || e)+'</span>'; }).join("")+'</div>' : '')+
-    '<div class="ruyaMetin">'+(esc(x.metin) || '<span style="color:var(--soluk)">Yazı yok.</span>')+'</div>'+
+    '<div class="ruyaMetin" id="rMetinK">'+(esc(x.metin) || '<span style="color:var(--soluk)">Yazı yok.</span>')+'</div>'+
     (x.metin ? dinleHtml("rDinle", "Rüyamı dinle") : '')+
     (x.ham && x.ham !== x.metin ? '<details class="bilgiK"><summary>Orijinal notum</summary><div class="ruyaMetin" style="font-size:14px">'+esc(x.ham)+'</div><button class="ikinci" id="hamDuz" style="margin-top:8px">✏️ Orijinali düzenle</button></details>' : '')+
     '<div id="yorumKutu">'+yorumHtml(x, gun)+'</div>'+
@@ -1440,7 +1443,7 @@ function ruyaDetay(id){
   sb.onclick = function(){ ruyaCope(id); kapat(); ruyaCiz(); toast("🗑 Çöp kutusuna taşındı (Ayarlar)"); };
   yorumBagla(id, gun);
   var hd = document.getElementById("hamDuz"); if(hd) hd.onclick = function(){ geriEkle(function(){ ruyaDetay(id); }); hamDuzenle(id); };
-  dinleBagla("rDinle", function(){ return (x.baslik ? x.baslik+". " : "")+(x.metin || ""); });
+  dinleBagla("rDinle", function(){ return x.baslik ? x.baslik+"." : ""; }, "rMetinK");
   document.getElementById("rPay").onclick = function(){ geriEkle(function(){ ruyaDetay(id); }); ruyaPaylas(id); };
 }
 /* ---------- orijinal notu düzenleme: kaydedince istersen hikâye/özet de yeni haline göre yeniden yazılır ---------- */
@@ -1481,32 +1484,33 @@ function hamYenidenYaz(id, gun, ham, mod){
 /* ---------- normal modda dinleme: 🔊 düğmesi bas → okur, tekrar bas → susar ---------- */
 var dinleBtn = null;
 function dinleHtml(id, yazi){ return '<button class="dinleBtn" id="'+id+'">🔊 '+yazi+'</button>'; }
-function dinleBagla(id, metinFn){
+function dinleBagla(id, onEkFn, elId){
   var b = document.getElementById(id); if(!b) return; var asil = b.innerHTML;
-  b.onclick = function(){
-    if(dinleBtn === b){ bbSusTTS(); return; }
-    var t = metinFn(); if(!t){ toast("Okunacak yazı yok"); return; }
-    baslat(t, 0);
-  };
-  function baslat(t, bas){
-    sesOku(t, "normal", function(){ b.classList.remove("on"); b.innerHTML = asil; if(dinleBtn === b) dinleBtn = null; b.onclick = tikla; },
+  function bitir(v){ return function(){ if(v) v.temizle(); b.classList.remove("on"); b.innerHTML = asil; if(dinleBtn === b) dinleBtn = null; b.onclick = tikla; }; }
+  function baslat(v, bas){
+    sesOku(v.t, "normal", bitir(v),
       function(i){ if(dinleBtn === b) dinleBtn = null; b.classList.remove("on"); b.innerHTML = "⏯ Ses alınamadı · kaldığı yerden devam";
-        b.onclick = function(){ b.onclick = tikla; dinleBtn = b; b.classList.add("on"); b.innerHTML = "⏹ Durdur"; baslat(t, i); }; }, bas);
+        b.onclick = function(){ b.onclick = tikla; if(vurguAktif !== v) vurguAktif = v; dinleBtn = b; b.classList.add("on"); b.innerHTML = "⏹ Durdur"; baslat(v, i); }; }, bas, v.izle);
     dinleBtn = b; b.classList.add("on"); b.innerHTML = "⏹ Durdur";
   }
-  var tikla = b.onclick;
+  function tikla(){
+    if(dinleBtn === b){ bbSusTTS(); return; }
+    var el = document.getElementById(elId); if(!el || !el.textContent.trim()){ toast("Okunacak yazı yok"); return; }
+    bbSusTTS(); baslat(vurguKur(el, onEkFn ? onEkFn() : ""), 0);
+  }
+  b.onclick = tikla;
 }
 /* ---------- rüya yorumu (psikolojik, fal değil) ---------- */
 function oncekiGunVar(gun){ gHazir(); var d = gunGorunur(gunDoc(gunEkle(gun, -1))); return !!(d.anlar.length || d.kayitlar.length || d.kapanis); }
 function yorumHtml(x, gun){
-  if(x.yorum && x.yorum.metin) return '<section class="kart yorumK"><h2>🔮 '+esc(x.yorum.baslik || "Rüyanın yorumu")+'</h2><div class="ruyaMetin" style="font-size:15px">'+esc(x.yorum.metin)+'</div>'+dinleHtml("yDinle", "Yorumu dinle")+
+  if(x.yorum && x.yorum.metin) return '<section class="kart yorumK"><h2>🔮 '+esc(x.yorum.baslik || "Rüyanın yorumu")+'</h2><div class="ruyaMetin" id="yMetinK" style="font-size:15px">'+esc(x.yorum.metin)+'</div>'+dinleHtml("yDinle", "Yorumu dinle")+
     (x.yorum.eski ? '<p style="font-size:12.5px;margin:10px 0 0;color:var(--sari)">⚠️ Bu yorum rüyanın önceki haline göre yapıldı. Güncel haline göre yorum için aşağıdan yeniden yorumla.</p>' : '')+
     '<p style="font-size:12px;margin:10px 0 0">Bu bir yorum, kesin anlam değil. Rüyanın ne anlattığını en iyi sen bilirsin.</p><button class="ikinci" id="yYeniden" style="margin-top:10px">🔄 Yeniden yorumla</button></section>';
   return '<button class="bdtBtn" id="yBasla" style="margin-top:12px"><span>🔮</span><span>Rüyamı yorumla<small>Semboller, duygular ve hayatındaki olası karşılıkları</small></span><span class="ok">›</span></button>'+
     (oncekiGunVar(gun) ? '<label class="yorumGun"><input type="checkbox" id="yGun" checked> Önceki günümün kayıtlarını da hesaba kat ('+gunKisa(gunEkle(gun, -1))+')</label>' : '');
 }
 function yorumBagla(id, gun){
-  dinleBagla("yDinle", function(){ var y = (rAcik[id] || {}).yorum; return y && y.metin ? (y.baslik ? y.baslik+". " : "")+y.metin : ""; });
+  dinleBagla("yDinle", function(){ var y = (rAcik[id] || {}).yorum; return y && y.baslik ? y.baslik+"." : ""; }, "yMetinK");
   var b = document.getElementById("yBasla") || document.getElementById("yYeniden"); if(!b) return;
   b.onclick = function(){ yorumYap(id, gun, document.getElementById("yYeniden") ? oncekiGunVar(gun) : !!(document.getElementById("yGun") || {}).checked); };
 }
@@ -2539,15 +2543,15 @@ function bbDetay(id, ayniSayfa){
   var e = document.getElementById("bbEkran");
   e.innerHTML = bbUst()+'<button class="bbGeri" id="bbGeri">‹ Geri</button>'+
     '<p class="bbTarih">'+esc(gunKisa(k.gun))+'</p><h2 class="bbBas" style="margin-top:4px">'+esc(x.baslik || "Rüyam")+'</h2>'+
-    '<div class="bbKart"><p class="bbBuyuk">'+esc(x.metin || x.ham || "")+'</p><button class="bbDinle" id="bbD1">🔊 Rüyamı dinle</button></div>'+
-    (x.yorum && x.yorum.metin ? '<div class="bbKart bbYorum"><p class="bbEt">Yorumu</p><p class="bbBuyuk">'+esc(x.yorum.metin)+'</p><button class="bbDinle" id="bbD2">🔊 Yorumu dinle</button></div>' : '')+
+    '<div class="bbKart"><p class="bbBuyuk" id="bbM1">'+esc(x.metin || x.ham || "")+'</p><button class="bbDinle" id="bbD1">🔊 Rüyamı dinle</button></div>'+
+    (x.yorum && x.yorum.metin ? '<div class="bbKart bbYorum"><p class="bbEt">Yorumu</p><p class="bbBuyuk" id="bbM2">'+esc(x.yorum.metin)+'</p><button class="bbDinle" id="bbD2">🔊 Yorumu dinle</button></div>' : '')+
     '<button class="bbDinle bbAlt" id="bbDuz">✏️ Klavyeyle düzenle</button><button class="bbDinle bbAlt" id="bbYen">🔄 Yeniden yorumla</button>';
   bbBagLogo();
   document.getElementById("bbDuz").onclick = function(){ bbDuzenle(id); };
   document.getElementById("bbYen").onclick = function(){ bbYenidenYorumla(id); };
   document.getElementById("bbGeri").onclick = function(){ history.back(); };
-  document.getElementById("bbD1").onclick = function(){ bbOku(x.metin || x.ham || ""); };
-  var d2 = document.getElementById("bbD2"); if(d2) d2.onclick = function(){ bbOku(x.yorum.metin); };
+  document.getElementById("bbD1").onclick = function(){ bbOkuEl("bbM1"); };
+  var d2 = document.getElementById("bbD2"); if(d2) d2.onclick = function(){ bbOkuEl("bbM2"); };
   window.scrollTo(0, 0);
 }
 
@@ -2574,7 +2578,7 @@ function bbYenidenYorumla(id){
   bbBagLogo();
   aiAkis("nine", { metin:metin }, null, function(){}).then(function(j){
     var yeni = Object.assign({}, x, { baslik:j.baslik || x.baslik || "Rüyam", yorum:{ baslik:"", metin:j.metin || "", d:Date.now(), ses:true } });
-    return ruyaKaydet(id, k.gun, yeni).then(function(){ bbDetay(id, true); setTimeout(function(){ bbOku(j.metin || ""); }, 400); });
+    return ruyaKaydet(id, k.gun, yeni).then(function(){ bbDetay(id, true); setTimeout(function(){ bbOkuEl("bbM2"); }, 400); });
   }).catch(function(){ toast("Şu an yorumlayamadım, sonra tekrar dene"); bbDetay(id, true); });
 }
 
@@ -2615,7 +2619,7 @@ function bbYorumla(metin){
     var gun = isoGun(Date.now());
     var obj = { gordu:true, puan:3, etiket:[], baslik:j.baslik || "Rüyam", metin:metin, ham:metin, mod:"ses", yorum:{ baslik:"", metin:j.metin || "", d:Date.now(), ses:true } };
     return ruyaKaydet(null, gun, obj).then(function(id){
-      bbDetay(id); setTimeout(function(){ bbOku(j.metin || ""); }, 400);
+      bbDetay(id); setTimeout(function(){ bbOkuEl("bbM2"); }, 400);
     });
   }).catch(function(err){
     e.innerHTML = bbUst()+'<p class="bbBuyuk" style="text-align:center;margin-top:30px">Şu an yorumlayamadım. İnternet olduğundan emin olup tekrar dene.</p><button class="bbMik" id="bbTekrar"><span>🔄</span>Tekrar dene</button><button class="bbGeri" id="bbVaz">Geri</button>';
@@ -2639,6 +2643,40 @@ function bbParcala(t){   // ilk parça tek kısa cümle (hemen başlasın), sonr
   });
   if(cur.trim()) l.push(cur.trim()); return l;
 }
+/* ---------- okunan cümleyi altın sarısıyla vurgulama ----------
+   Metin cümlelere bölünüp <span>'lere sarılır. Çalan ses parçasının metindeki yeri ve sesin ilerleme oranından
+   o an okunan cümle bulunur: okunan cümle parlak altın, okunmuş cümleler soluk altın. Bitince/durunca kalkar. */
+var vurguAktif = null;
+function vurguKur(el, onEk){
+  if(vurguAktif) vurguAktif.temizle();
+  var asil = el.textContent, cumle = asil.match(/[^.!?…]+[.!?…]*\s*/g) || [asil];
+  el.innerHTML = cumle.map(function(c){ return '<span class="cv">'+esc(c)+'</span>'; }).join("");
+  var sp = [].slice.call(el.querySelectorAll(".cv")), norm = function(x){ return String(x).replace(/\s+/g, " ").trim(); };
+  var N = norm((onEk || "") + " " + asil), yer = [], imlec = 0;
+  cumle.forEach(function(c){ var n = norm(c); if(!n){ yer.push(null); return; } var k = N.indexOf(n, imlec); if(k < 0){ yer.push(null); return; } yer.push([k, k + n.length]); imlec = k + n.length; });
+  var parcaYer = null, simdiki = -2, raf = 0;
+  var v = { t:N, el:el };
+  function boya(pos){
+    var yeni = -1; yer.forEach(function(y, j){ if(y && y[0] <= pos && pos < y[1] + 1) yeni = j; });
+    if(yeni === simdiki) return; simdiki = yeni;
+    sp.forEach(function(s, j){ var y = yer[j]; s.classList.toggle("cvOk", !!(y && y[1] <= pos && j !== yeni)); s.classList.toggle("cvSimdi", j === yeni); });
+    var c = sp[yeni]; if(c){ var r = c.getBoundingClientRect(), h = window.innerHeight || 800; if(r.top < 70 || r.bottom > h - 120) try{ c.scrollIntoView({ block:"center", behavior:"smooth" }); }catch(e){} }
+  }
+  v.izle = function(i, a, parcalar){
+    if(!parcaYer){ parcaYer = []; var im = 0; parcalar.forEach(function(p){ var k = N.indexOf(p, im); if(k < 0) k = im; parcaYer.push([k, k + p.length]); im = k + p.length; }); }
+    cancelAnimationFrame(raf);
+    var py = parcaYer[i] || [0, 0];
+    (function dong(){
+      if(bbCalan !== a || vurguAktif !== v) return;
+      var f = a.duration && isFinite(a.duration) ? Math.min(1, a.currentTime / a.duration) : 0;
+      boya(py[0] + f * (py[1] - py[0]));
+      if(!a.ended) raf = requestAnimationFrame(dong);
+    })();
+  };
+  v.temizle = function(){ cancelAnimationFrame(raf); sp.forEach(function(s){ s.classList.remove("cvOk", "cvSimdi"); }); simdiki = -2; if(vurguAktif === v) vurguAktif = null; };
+  vurguAktif = v;
+  return v;
+}
 var bbSesYolda = {};
 function sesAlTekrar(metin, stil, n){
   return bbSesAl(metin, stil).catch(function(e){ if(n <= 0) throw e; return new Promise(function(r){ setTimeout(r, 900); }).then(function(){ return sesAlTekrar(metin, stil, n - 1); }); });
@@ -2659,8 +2697,9 @@ function bbSesAl2(metin, stil, ak){
     .then(function(b){ if(!b || b.size < 1000) throw new Error("bos"); var u = URL.createObjectURL(b); bbSesBellek[ak] = u; return u; });
 }
 function bbOku(t){ sesOku(t, "nine"); }
+function bbOkuEl(elId){ var el = document.getElementById(elId); if(!el || !el.textContent.trim()) return; bbSusTTS(); var v = vurguKur(el, ""); sesOku(v.t, "nine", v.temizle, null, 0, v.izle); }
 /* her yerde sesli okuma: stil "nine" (babaanne: yavaş, şefkatli) ya da "normal". bitince bitti() çağrılır */
-function sesOku(t, stil, bitti, hata, bas){
+function sesOku(t, stil, bitti, hata, bas, izle){
   // ses parça parça gelir. Bir parça gelmezse 2 kez daha denenir; yine gelmezse ORTADA telefon sesine geçilmez:
   // okuma durur, hata(i) ile "kaldığı yerden devam" sunulur. Telefon sesi sadece en baştan hiç ses alınamazsa kullanılır.
   if(!t){ if(bitti) bitti(); return; } bbSusTTS(); var sira = ++bbSesSira, parcalar = bbParcala(t), i = bas || 0;
@@ -2673,6 +2712,7 @@ function sesOku(t, stil, bitti, hata, bas){
       var sonraki = i + 1 < parcalar.length ? sesAlTekrar(parcalar[i + 1], stil, 2) : null; if(sonraki) sonraki.catch(function(){});
       if(i + 2 < parcalar.length) bbSesAl(parcalar[i + 2], stil).catch(function(){});   // bir sonrakini de önden hazırla
       var a = new Audio(u); bbCalan = a;
+      if(izle) try{ izle(i, a, parcalar); }catch(e){}
       a.onended = function(){ if(sira !== bbSesSira) return; i++; if(sonraki) cal(sonraki); else sesBitti(); };
       return a.play();
     }).catch(function(){
