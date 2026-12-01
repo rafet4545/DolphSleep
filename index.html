@@ -401,7 +401,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 36;
+var SURUM = 37;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -1373,20 +1373,25 @@ function kilitAc(sifre){
     return coz(key, R.kilit.dog).then(function(o){ if(o !== "dolphsleep-ok") throw new Error("yanlis"); KRIPTO.key = key; KRIPTO.ac = true; idbKoy(uidAnahtar(), key); gunCoz(); if(bulutBekliyor) bulutBasla(); kapiKontrol(); });
   });
 }
+var AY_TAM = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+function donemAd(){ return rGor.yil ? String(rGor.y) : AY_TAM[rGor.m]+" "+rGor.y; }
 function ruyaAnaCiz(){
   var k = document.getElementById("ruyaIc"), l = tumRuyalar(), gorulen = l.filter(function(x){ return x.gordu; }), bugun = isoGun(Date.now());
   var bugunVar = l.some(function(x){ return x.gun === bugun; });
   var h = '<div class="baslikS">Rüyalar</div><p class="altS">'+gorulen.length+' rüya'+(kilitli() ? ' · 🔒 şifreli' : '')+'</p>'+
     '<button class="yeniRuya" id="rYeni"><span>💭</span><span>'+(bugunVar ? 'Bir rüya daha ekle' : 'Bu sabahki rüyan')+'<small>'+(bugunVar ? 'Bugünün kaydı var ✓' : 'Puanla, anlat, istersen yapay zekâ düzenlesin')+'</small></span></button>'+
     '<div id="taslakKutu"></div>'+'<section class="kart" id="rTakvim">'+takvimHtml(l)+'</section>'+
-    '<section class="kart"><h2>'+(rGor.sec ? gunUzun(rGor.sec) : 'Son rüyalar')+(rGor.sec ? '<button class="kucuk" id="rSecTemiz" style="padding:6px 10px;font-size:13px">Tümü</button>' : '')+'</h2><div id="rListe"></div></section>'+
+    '<section class="kart"><h2>'+(rGor.sec ? gunUzun(rGor.sec) : donemAd()+' rüyaları')+(rGor.sec ? '<button class="kucuk" id="rSecTemiz" style="padding:6px 10px;font-size:13px">Tümü</button>' : '')+'</h2><div id="rListe"></div></section>'+
     '<div class="ust3"><button class="kucuk" id="rAyar">🔒 Şifre ayarları</button>'+(kilitli() ? '<button class="kucuk" id="rKilitle">Şimdi kilitle</button>' : '')+'</div>'+
     (ozelDurum==="izin" ? '<div class="bilgiK">☁️ Bulut kuralı eksik: rüyaların şimdilik sadece bu cihazda duruyor.</div>' : ozelDurum==="hata" ? '<div class="bilgiK">☁️ Bulutla eşitlenemedi, sonra tekrar denenecek.</div>' : '');
   k.innerHTML = h;
-  var liste = rGor.sec ? l.filter(function(x){ return x.gun === rGor.sec; }) : gorulen.slice(0, 15);
+  // liste: seçili gün, yoksa takvimde açık olan ay (yıl görünümünde o yıl). Yeni ay başlayınca eski rüyalar ‹ ile geri gidince görünür.
+  var donemOn = rGor.yil ? String(rGor.y) : rGor.y+"-"+pad(rGor.m+1);
+  var liste = rGor.sec ? l.filter(function(x){ return x.gun === rGor.sec; }) : gorulen.filter(function(x){ return String(x.gun || "").indexOf(donemOn) === 0; });
   var lk = document.getElementById("rListe");
   lk.innerHTML = liste.length ? liste.map(rKartHtml).join("") + (rGor.sec ? '<button class="ikinci" id="rGuneEkle">＋ Bu güne rüya ekle</button>' : '') :
-    (rGor.sec ? '<div class="bos">Bu güne kayıt yok.</div><button class="ikinci" id="rGuneEkle">＋ Bu güne rüya ekle</button>' : '<div class="bos">Henüz rüya yok. Yarın sabah ilkini yaz 🌙</div>');
+    (rGor.sec ? '<div class="bos">Bu güne kayıt yok.</div><button class="ikinci" id="rGuneEkle">＋ Bu güne rüya ekle</button>' :
+     gorulen.length ? '<div class="bos">'+donemAd()+(rGor.yil ? ' yılında' : '\'da')+' henüz rüya yok.<br>Takvimde ‹ ile önceki '+(rGor.yil ? 'yıllara' : 'aylara')+' bakabilirsin.</div>' : '<div class="bos">Henüz rüya yok. Yarın sabah ilkini yaz 🌙</div>');
   lk.querySelectorAll(".rk").forEach(function(b){ b.onclick = function(){ ruyaDetay(b.getAttribute("data-id")); }; });
   var ge = document.getElementById("rGuneEkle"); if(ge) ge.onclick = function(){ ruyaYeni({ gun:rGor.sec }); };
   document.getElementById("rYeni").onclick = function(){ ruyaYeni({ gun:bugun }); };
@@ -1429,8 +1434,8 @@ function takvimHtml(l){
 }
 function takvimBagla(){
   var t = document.getElementById("rTakvim");
-  document.getElementById("tGeri").onclick = function(){ if(rGor.yil) rGor.y--; else { rGor.m--; if(rGor.m<0){ rGor.m = 11; rGor.y--; } } ruyaAnaCiz(); };
-  document.getElementById("tIleri").onclick = function(){ if(rGor.yil) rGor.y++; else { rGor.m++; if(rGor.m>11){ rGor.m = 0; rGor.y++; } } ruyaAnaCiz(); };
+  document.getElementById("tGeri").onclick = function(){ rGor.sec = null; if(rGor.yil) rGor.y--; else { rGor.m--; if(rGor.m<0){ rGor.m = 11; rGor.y--; } } ruyaAnaCiz(); };
+  document.getElementById("tIleri").onclick = function(){ rGor.sec = null; if(rGor.yil) rGor.y++; else { rGor.m++; if(rGor.m>11){ rGor.m = 0; rGor.y++; } } ruyaAnaCiz(); };
   document.getElementById("tBas").onclick = function(){ rGor.yil = !rGor.yil; ruyaAnaCiz(); };
   t.querySelectorAll("[data-ay]").forEach(function(b){ b.onclick = function(){ rGor.m = +b.getAttribute("data-ay"); rGor.yil = false; ruyaAnaCiz(); }; });
   t.querySelectorAll(".gh[data-k]").forEach(function(b){ b.onclick = function(){ var k = b.getAttribute("data-k"); rGor.sec = rGor.sec === k ? null : k; ruyaAnaCiz(); }; });
