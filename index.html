@@ -176,6 +176,12 @@ svg.graf{width:100%;height:auto;display:block}
 #giris img{width:120px;height:120px;border-radius:28px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 #giris h2{margin:6px 0 0;font-size:28px}#giris p{margin:0;color:var(--soluk);max-width:320px;line-height:1.5}
 #giris .ana{max-width:340px}
+#girisEposta,#epForm,#epDogrula{width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.epAc{background:none;border:0;color:#9fb4ff;font:inherit;font-size:15px;padding:6px;cursor:pointer}
+.epIn{width:100%;box-sizing:border-box;padding:14px 16px;border-radius:14px;border:1px solid var(--cizgi);background:rgba(255,255,255,.06);color:var(--yazi);font:inherit;font-size:16px}
+.epAlt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.epAlt button{background:none;border:0;color:var(--soluk);font:inherit;font-size:13px;padding:4px;cursor:pointer}.epAlt b{color:#9fb4ff}
+.epNot{font-size:12px!important;opacity:.75}
+#epDogrula p{max-width:340px}
 .ustBtn{display:flex;gap:8px}
 .lider{display:flex;align-items:center;gap:10px;padding:11px 10px;border-radius:14px;margin:4px 0;background:rgba(255,255,255,.04)}
 .lider.ben{background:rgba(255,217,138,.13);border:1px solid rgba(255,217,138,.35)}
@@ -396,12 +402,30 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div id="kapi" hidden></div>
 <div id="giris"><img src="icon-512.png" alt=""><h2>DolphSleep</h2><p>Uykunu takip et, düzenini gör, rüyalarını kaydet 🌙</p>
   <button class="ana mavi" id="girisGoogle"><svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Google ile giriş yap</button>
+  <div id="girisEposta">
+    <button class="epAc" id="epAc" type="button">📧 E-posta ile giriş</button>
+    <div id="epForm" hidden>
+      <input class="epIn" id="epAd" placeholder="Adın" autocomplete="name" maxlength="40" hidden>
+      <input class="epIn" id="epMail" type="email" placeholder="E-posta" autocomplete="email" inputmode="email">
+      <input class="epIn" id="epSif" type="password" placeholder="Hesap şifresi (en az 6 karakter)" autocomplete="current-password">
+      <button class="ana" id="epGiris" type="button">Giriş yap</button>
+      <div class="epAlt"><button type="button" id="epMod">Hesabın yok mu? <b>Hesap oluştur</b></button><button type="button" id="epUnut">Şifremi unuttum</button></div>
+      <p class="epNot">Bu, giriş için hesap şifren. Rüyalarını kilitleyen <b>rüya şifresi</b> ayrıdır.</p>
+    </div>
+  </div>
+  <div id="epDogrula" hidden>
+    <p style="font-size:30px;margin:0">📧</p>
+    <p><b style="color:var(--yazi)">E-postanı doğrula</b><br><span id="epDogMail"></span> adresine bir doğrulama linki gönderdik. Linke tıkla, sonra aşağıdaki düğmeye bas.<br><small>Gelmediyse spam/gereksiz klasörüne bak.</small></p>
+    <button class="ana" id="epDogruladim" type="button">✅ Doğruladım</button>
+    <button class="ikinci" id="epTekrar" type="button">Linki tekrar gönder</button>
+    <button class="ikinci" id="epCikis" type="button">Çıkış yap</button>
+  </div>
   <p id="girisDurum" style="font-size:13px"></p></div>
 <div class="perde" id="perde"><div class="sayfa" id="sayfa"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 37;
+var SURUM = 38;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -827,19 +851,76 @@ var authHazir = false, baglantiYok = false;
 function dahaOnceGirdi(){ try{ return localStorage.getItem("dolphsleep.girdi") === "1"; }catch(e){ return false; } }
 /* v4: daha önce giriş yapılmışsa uygulama anında açılır (giriş arkada hazırlanır).
    İlk açılışta önce sadece logo + "Yükleniyor…", giriş butonu ancak gerçekten gerekirse çıkar. */
+function epostaHesabiMi(u){ return !!(u && (u.providerData || []).some(function(p){ return p.providerId === "password"; }) && !(u.providerData || []).some(function(p){ return p.providerId === "google.com"; })); }
+function dogrulamaBekliyor(){ return !!(kullanici && epostaHesabiMi(kullanici) && !kullanici.emailVerified); }
 function girisKapisi(){
-  var g = document.getElementById("giris"), btn = document.getElementById("girisGoogle"), d = document.getElementById("girisDurum");
-  if(kullanici || (!authHazir && dahaOnceGirdi())){ g.hidden = true; }
+  var g = document.getElementById("giris"), btn = document.getElementById("girisGoogle"), d = document.getElementById("girisDurum"), ep = document.getElementById("girisEposta"), dg = document.getElementById("epDogrula");
+  dg.hidden = true;
+  if(dogrulamaBekliyor()){   // e-posta ile açılan hesap: doğrulanmadan uygulama açılmaz
+    g.hidden = false; btn.hidden = true; ep.hidden = true; dg.hidden = false; d.textContent = "";
+    document.getElementById("epDogMail").textContent = kullanici.email || "";
+  }
+  else if(kullanici || (!authHazir && dahaOnceGirdi())){ g.hidden = true; }
   else {
     g.hidden = false;
     var bekle = !authHazir && !baglantiYok;
-    btn.hidden = bekle || baglantiYok;
+    btn.hidden = bekle || baglantiYok; ep.hidden = bekle || baglantiYok;
     d.textContent = baglantiYok ? "Bağlanamadı. İnternetini kontrol edip sayfayı yenile." : bekle ? "Yükleniyor…" : "";
   }
   document.getElementById("adminBtn").hidden = !adminMi();
   if(window.kapiKontrol) kapiKontrol();
 }
 document.getElementById("girisGoogle").onclick = girisYap;
+/* ---------- e-posta + şifre ile giriş / hesap oluşturma ---------- */
+var epKayitModu = false;
+function epHata(e){
+  var k = (e && e.code) || "";
+  var m = /email-already-in-use/.test(k) ? "Bu e-posta zaten kayıtlı. Daha önce Google ile girdiysen \"Google ile devam et\"i kullan, değilse Giriş yap." :
+    /invalid-credential|wrong-password|user-not-found|invalid-login/.test(k) ? "E-posta ya da şifre yanlış. Bu e-postayla Google ile girdiysen \"Google ile devam et\"i kullan." :
+    /invalid-email/.test(k) ? "E-posta adresi geçersiz." : /weak-password/.test(k) ? "Şifre en az 6 karakter olmalı." :
+    /too-many-requests/.test(k) ? "Çok fazla deneme oldu, biraz sonra tekrar dene." : /operation-not-allowed/.test(k) ? "E-posta ile giriş henüz açılmadı." :
+    /network/.test(k) ? "İnternet yok gibi görünüyor." : "Olmadı: "+(k || e);
+  toast(m);
+}
+function epMeşgul(b, yazi){ var x = document.getElementById("epGiris"); x.disabled = b; x.textContent = b ? "Bekle…" : yazi; }
+document.getElementById("epAc").onclick = function(){ var f = document.getElementById("epForm"); f.hidden = !f.hidden; if(!f.hidden) document.getElementById("epMail").focus(); };
+document.getElementById("epMod").onclick = function(){
+  epKayitModu = !epKayitModu;
+  document.getElementById("epAd").hidden = !epKayitModu;
+  document.getElementById("epGiris").textContent = epKayitModu ? "Hesap oluştur" : "Giriş yap";
+  document.getElementById("epSif").setAttribute("autocomplete", epKayitModu ? "new-password" : "current-password");
+  this.innerHTML = epKayitModu ? 'Hesabın var mı? <b>Giriş yap</b>' : 'Hesabın yok mu? <b>Hesap oluştur</b>';
+  document.getElementById("epUnut").hidden = epKayitModu;
+};
+document.getElementById("epGiris").onclick = function(){
+  var mail = document.getElementById("epMail").value.trim(), sif = document.getElementById("epSif").value, ad = document.getElementById("epAd").value.trim();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){ toast("E-postanı yaz"); return; }
+  if(sif.length < 6){ toast("Şifre en az 6 karakter olmalı"); return; }
+  if(epKayitModu && ad.length < 2){ toast("Adını yaz"); return; }
+  var yazi = epKayitModu ? "Hesap oluştur" : "Giriş yap"; epMeşgul(true, yazi);
+  fbYukle().then(function(f){
+    if(!epKayitModu) return f.A.signInWithEmailAndPassword(f.auth, mail, sif);
+    return f.A.createUserWithEmailAndPassword(f.auth, mail, sif).then(function(c){
+      return f.A.updateProfile(c.user, { displayName:ad }).catch(function(){}).then(function(){ return f.A.sendEmailVerification(c.user).catch(function(){}); })
+        .then(function(){ kullanici = f.auth.currentUser; toast("Doğrulama linki "+mail+" adresine gönderildi 📧"); girisKapisi(); });
+    });
+  }).catch(epHata).then(function(){ epMeşgul(false, yazi); });
+};
+document.getElementById("epUnut").onclick = function(){
+  var mail = document.getElementById("epMail").value.trim();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){ toast("Önce e-postanı yaz, sonra Şifremi unuttum'a bas"); return; }
+  fbYukle().then(function(f){ return f.A.sendPasswordResetEmail(f.auth, mail); })
+    .then(function(){ toast("Şifre sıfırlama linki gönderildi (kayıtlıysa) 📧"); }).catch(epHata);
+};
+document.getElementById("epDogruladim").onclick = function(){
+  if(!kullanici) return; var b = this; b.disabled = true;
+  kullanici.reload().then(function(){ var u = FBS.auth.currentUser;
+    if(u && u.emailVerified) return u.getIdToken(true).then(function(){ location.reload(); });
+    toast("Henüz doğrulanmamış. E-postadaki linke tıkladın mı?");
+  }).catch(epHata).then(function(){ b.disabled = false; });
+};
+document.getElementById("epTekrar").onclick = function(){ if(kullanici) FBS.A.sendEmailVerification(kullanici).then(function(){ toast("Link tekrar gönderildi 📧"); }).catch(epHata); };
+document.getElementById("epCikis").onclick = function(){ FBS.A.signOut(FBS.auth).then(function(){ location.reload(); }); };
 function profil(){ return veri.profil || {}; }
 function gorunenAd(){ var p = profil(); return p.ozelAd || (kullanici && kullanici.displayName) || p.ad || ""; }
 function gorunenFoto(){ var p = profil(); return p.ozelFoto || (kullanici && kullanici.photoURL) || p.foto || ""; }
@@ -2305,6 +2386,7 @@ function hesapSil(){
   .then(function(){
     return FBS.A.deleteUser(kullanici).catch(function(e){
       if(!/requires-recent-login/.test((e && e.code) || "")) throw e;
+      if(epostaHesabiMi(kullanici)) throw e;   // e-posta hesabı: aşağıda çıkış yapılır
       return FBS.A.reauthenticateWithPopup(kullanici, new FBS.A.GoogleAuthProvider()).then(function(){ return FBS.A.deleteUser(FBS.auth.currentUser); });
     }).catch(function(){ return FBS.A.signOut(FBS.auth); });   // kayıtlar silindi; giriş kaydı kalırsa en azından çıkış yapılır
   })
