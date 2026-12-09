@@ -371,6 +371,9 @@ function css(){
     ".dwPrompt{background:rgba(0,0,0,.25);border-radius:10px;padding:10px;font-size:12.5px;color:#dfe3ff;user-select:text;-webkit-user-select:text;margin-bottom:4px}" +
     ".dwInsaP{max-height:46vh;overflow:auto}.dwSekme button{flex:1;text-align:center}.dwKatalog{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}" +
     ".dwKatalog button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);color:#dfe3ff;border-radius:12px;padding:8px 2px;font:inherit;font-size:11.5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}.dwKatalog button span{font-size:22px}.dwKatalog button.on{border-color:#ffc83d;background:rgba(255,200,87,.18)}" +
+    ".dwTut{display:flex;justify-content:center;padding:2px 0 10px;margin:-6px 0 0;cursor:grab;touch-action:none}.dwTut span{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.35)}" +
+    ".dwKart.kucuk{max-height:none;overflow:hidden}.dwKart.kucuk>*:not(.dwTut):not(.dwBas){display:none}.dwKart.kucuk .dwBas{margin-bottom:0}" +
+    ".dwInsaP.kucuk>*:not(.dwTut):not(.dwSekme){display:none}" +
     "#bulutGecis{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden}#bulutGecis .bg{position:absolute;top:-10%;bottom:-10%;width:62%;transition:transform .45s cubic-bezier(.6,0,.3,1)}" +
     "#bulutGecis .sol{left:0;transform:translateX(-105%)}#bulutGecis .sag{right:0;transform:translateX(105%)}#bulutGecis.kapali .sol,#bulutGecis.kapali .sag{transform:none}";
   document.head.appendChild(s);
@@ -987,7 +990,7 @@ function kamuCiz(x, b, t, hayalet){
 
 /* ---------- şehir düzenleme (inşa modu) ---------- */
 function haritaYenile(){
-  if(!dunya) return;
+  if(!dunya) return; dunya.ozet = null;
   dunya.h = haritaKur(dunya.sehir);
   dunya.kar.forEach(function(o){ if(o.ev && !yerBul(o.ev)) delete o.ev; if(o.is && !yerBul(o.is.yer)) delete o.is; o._gk = 0; if(!o.icerde && !o.mekanda && !o.gorev && !bosYer(o.x, o.y)){ var p = rastgeleYer(o.x, o.y, 2); o.x = p.x; o.y = p.y; o.hx = o.x; o.hy = o.y; } });
 }
@@ -1030,7 +1033,7 @@ function insaPanel(){
       (I.agacArac !== "tek" ? '<div class="dwSec" id="dwAEy" style="margin-top:6px">' + [["kes", "🪓 Kes"], ["dik", "🌱 Ağaç dik"]].map(function(a){ return '<button type="button" data-e="' + a[0] + '" class="' + (I.agacEylem === a[0] ? "on" : "") + '">' + a[1] + '</button>'; }).join("") +
         (I.agacArac === "firca" ? [[1, "Küçük"], [2, "Orta"], [3.5, "Büyük"]].map(function(a){ return '<button type="button" data-f="' + a[0] + '" class="' + (I.firca === a[0] ? "on" : "") + '">' + a[1] + '</button>'; }).join("") : '') + '</div>' : '') +
       '<small>' + (I.agacArac === "cember" ? "Parmağınla bir alanı çevir; içindeki her yer " + (I.agacEylem === "kes" ? "kesilir" : "ağaçlanır") : I.agacArac === "firca" ? "Parmağını sürükle; geçtiğin yerler " + (I.agacEylem === "kes" ? "kesilir" : "ağaçlanır") : "Boş çimene dokun: ağaç diker · ağaca dokun: keser") + ' · iki parmak: kaydır</small>'; }
-  el.innerHTML = sekme + ic;
+  el.innerHTML = sekme + ic; tutamakBagla();
   [].forEach.call(el.querySelectorAll(".dwSekme button"), function(b){ b.onclick = function(){ I.mod = b.getAttribute("data-m"); I.hayalet = null; I.secili = null; I.tasinan = null; insaPanel(); }; });
   [].forEach.call(el.querySelectorAll("#dwAArac button"), function(b){ b.onclick = function(){ I.agacArac = b.getAttribute("data-a"); insaPanel(); }; });
   [].forEach.call(el.querySelectorAll("#dwAEy button[data-e]"), function(b){ b.onclick = function(){ I.agacEylem = b.getAttribute("data-e"); insaPanel(); }; });
@@ -1154,6 +1157,23 @@ function geceKatmani(x, c, kar, d, k){
   x.globalCompositeOperation = "source-over";
 }
 
+/* ---------- uzaktan görünüm: hafif özet harita (1/8 ölçek) ---------- */
+var OZET_R = { cim:"#78c466", kum:"#e6d6a2", yol:"#e3cc96", su:"#5bb2d9", tarla:"#9a6b45" }, OZET_B = { ev:"#d9825b", villa:"#e09a73", apartman:"#c2aa95", kafe:"#e05a4f", market:"#2f9e5b", gym:"#3b4252", banka:"#cfd3d6", kokorec:"#c0392b", lise:"#c9805a", hastane:"#f6f8fa", universite:"#e2d6bc", fabrika:"#8a929e", tarla:"#6b2d7a", pist:"#c8553d", futbol:"#4fa843", basket:"#d98b4a" };
+function ozetKur(){
+  var W = Math.ceil((izo(N, 0).x + 40) / 8), H = Math.ceil((izo(N, N).y + 40) / 8), c = tuval(W, H), x = c.getContext("2d"), z = dunya.h.z;
+  function kare(tx, ty, renk){ var p = izo(tx, ty); x.fillStyle = renk; x.beginPath(); x.moveTo(p.x / 8, p.y / 8 - .6); x.lineTo((p.x + 32) / 8 + .9, (p.y + 16) / 8); x.lineTo(p.x / 8, (p.y + 32) / 8 + .6); x.lineTo((p.x - 32) / 8 - .9, (p.y + 16) / 8); x.closePath(); x.fill(); }
+  for(var ty = 0; ty < N; ty++) for(var tx = 0; tx < N; tx++){ var k = z[ty][tx]; kare(tx, ty, k.agac ? (hash(tx, ty, 2) < .55 ? "#2f7d55" : "#3f9b6b") : OZET_R[k.t] || "#78c466"); }
+  dunya.h.binalar.forEach(function(b){ for(var yy = b.y; yy < b.y + b.h; yy++) for(var xx = b.x; xx < b.x + b.w; xx++) kare(xx, yy, OZET_B[b.tur] || "#888"); });
+  return c;
+}
+function ozetCiz(x, k, d, c, alfa){
+  if(!dunya.ozet) dunya.ozet = ozetKur();
+  x.save(); x.globalAlpha = alfa; x.imageSmoothingEnabled = true; x.drawImage(dunya.ozet, 0, 0, dunya.ozet.width * 8, dunya.ozet.height * 8);
+  dunya.kar.forEach(function(o){ if(o.icerde) return; var p = izo(o.x, o.y), r = 5 / k.z; x.fillStyle = "#ffd666"; x.strokeStyle = "#141a3d"; x.lineWidth = 2 / k.z; x.beginPath(); x.arc(p.x, p.y - r, r, 0, 7); x.fill(); x.stroke();
+    if(o.ad && k.z > .09){ x.font = "bold " + (11 / k.z) + "px system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "bottom"; x.lineWidth = 3 / k.z; x.strokeStyle = "rgba(20,26,60,.8)"; x.strokeText(o.ad, p.x, p.y - r * 2.4); x.fillStyle = "#fff"; x.fillText(o.ad, p.x, p.y - r * 2.4); } });
+  x.restore();
+}
+
 /* ---------- çizim döngüsü ---------- */
 function cizDongu(now){
   if(!dunya) return;
@@ -1166,7 +1186,13 @@ function cizDongu(now){
   var kar = karanlik(); dunya.isik = [];
   x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = kar > .25 ? "#0f1533" : SIS; x.fillRect(0, 0, c.width, c.height);
   if(kar > .25){ for(var yi = 0; yi < 90; yi++){ var sxx = hash(yi, 1, 31) * c.width, syy = hash(yi, 2, 31) * c.height, par = .4 + .6 * Math.abs(Math.sin(t * (.5 + hash(yi, 3, 31)) + yi)); x.fillStyle = "rgba(255,255,255," + (par * kar) + ")"; x.fillRect(sxx, syy, 1.6 * d, 1.6 * d); } }
+  if(dunya.zoomHedef){ var zh = dunya.zoomHedef, fz = 1 - Math.pow(.01, dt); k.z += (zh - k.z) * fz; if(Math.abs(zh - k.z) < .005){ k.z = zh; dunya.zoomHedef = null; } }
   x.setTransform(d * k.z, 0, 0, d * k.z, c.width / 2 - k.x * d * k.z, c.height / 2 - k.y * d * k.z);
+  if(k.z < .36){   // uzaktan: sadece özet harita
+    ozetCiz(x, k, d, c, 1);
+    if(kar > 0){ x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "rgba(8,12,42," + (kar * .75) + ")"; x.fillRect(0, 0, c.width, c.height); }
+    dunya.raf = requestAnimationFrame(cizDongu); return;
+  }
   var v = gorunur();
   zeminCiz(x, v, t);
   hedefCiz(x, t, false);
@@ -1205,6 +1231,7 @@ function cizDongu(now){
   seciliCiz(x, t, true);
   hayaletCiz(x, t);
   sisCiz(x, v);
+  if(k.z < .46) ozetCiz(x, k, d, c, (.46 - k.z) / .1);   // yumuşak geçiş
   geceKatmani(x, c, kar, d, k);
   dunya.raf = requestAnimationFrame(cizDongu);
 }
@@ -1252,7 +1279,7 @@ function olaylar(){
     var p = P[e.pointerId]; if(!p) return; var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     var ids = Object.keys(P), tu = dunya.tut;
     if(tu && tu.id === e.pointerId){ var now = performance.now(), dtm = Math.max(8, now - tu.zt); tu.zt = now; tu.hiz = tu.hiz * .6 + (dx / dtm * 1000) * .4; tu.sx = e.clientX; tu.sy = e.clientY; var w = ekranDunya(e.clientX, e.clientY); tu.wx = w.x; tu.wy = w.y; return; }
-    if(dunya.pinch && ids.length === 2){ var a = P[ids[0]], b = P[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; dunya.kam.z = sinir(dunya.pinch.z * d / dunya.pinch.d, .4, 2.4); dunya.kam.x -= (mx - dunya.pinch.mx) / dunya.kam.z; dunya.kam.y -= (my - dunya.pinch.my) / dunya.kam.z; dunya.pinch.mx = mx; dunya.pinch.my = my; kameraSinir(); return; }
+    if(dunya.pinch && ids.length === 2){ var a = P[ids[0]], b = P[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; dunya.kam.z = sinir(dunya.pinch.z * d / dunya.pinch.d, Math.min(innerWidth / (N * TW), innerHeight / (N * TH)) * .92, 2.4); dunya.zoomHedef = null; dunya.kam.x -= (mx - dunya.pinch.mx) / dunya.kam.z; dunya.kam.y -= (my - dunya.pinch.my) / dunya.kam.z; dunya.pinch.mx = mx; dunya.pinch.my = my; kameraSinir(); return; }
     if(dunya.cizim){ if(dunya.cizim.aktif === e.pointerId) cizNokta(e.clientX, e.clientY); return; }
     if(dunya.insa && dunya.insa.mod === "yol"){ if(dunya.insa.yolAktif === e.pointerId) yolBoya(e.clientX, e.clientY, false); return; }
     if(dunya.insa && dunya.insa.mod === "agac" && dunya.insa.agacArac !== "tek"){ var I1 = dunya.insa; if(I1.fircaAktif === e.pointerId) fircaUygula(e.clientX, e.clientY); else if(I1.cemberAktif === e.pointerId) cemberNokta(e.clientX, e.clientY); else if(!dunya.pinch){ dunya.kam.x -= dx / dunya.kam.z; dunya.kam.y -= dy / dunya.kam.z; kameraSinir(); } return; }
@@ -1272,12 +1299,15 @@ function olaylar(){
     var tu = dunya.tut;
     if(tu && tu.id === e.pointerId){ birak(tu); dunya.tut = null; return; }
     var kisa = performance.now() - p.t0 < 300 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 8;
+    if(kisa && dunya.kam.z < .46){ var simdi = performance.now();
+      if(dunya.sonDok && simdi - dunya.sonDok.t < 380 && Math.hypot(e.clientX - dunya.sonDok.x, e.clientY - dunya.sonDok.y) < 40){ var wz = ekranDunya(e.clientX, e.clientY); dunya.kamHedef = { x:wz.x, y:wz.y }; dunya.zoomHedef = 1; dunya.sonDok = null; dunya.aday = null; return; }
+      dunya.sonDok = { t:simdi, x:e.clientX, y:e.clientY }; dunya.aday = null; return; }
     if(dunya.aday && dunya.aday.id === e.pointerId && kisa) kartAc(dunya.aday.k);
     else if(!dunya.aday && kisa){ var yb = yerDokun(e.clientX, e.clientY); if(yb) yerKartAc(yb); }
     dunya.aday = null;
   }
   c.addEventListener("pointerup", bit); c.addEventListener("pointercancel", bit);
-  c.addEventListener("wheel", function(e){ e.preventDefault(); dunya.kam.z = sinir(dunya.kam.z * (e.deltaY < 0 ? 1.1 : .9), .4, 2.4); }, { passive:false });
+  c.addEventListener("wheel", function(e){ e.preventDefault(); dunya.kam.z = sinir(dunya.kam.z * (e.deltaY < 0 ? 1.1 : .9), Math.min(innerWidth / (N * TW), innerHeight / (N * TH)) * .92, 2.4); }, { passive:false });
 }
 function birak(tu){
   var o = tu.k, son = tu.son || uygunYer(o.x, o.y, o);
@@ -1351,6 +1381,16 @@ function rotaCizBasla(o, tip){
 function rotaCizBitir(){ dunya.cizim = null; var el = document.getElementById("dwCiz"); if(el) el.remove(); }
 
 /* ---------- bilgi kutusu ---------- */
+/* kartın üstündeki tutamak: dokun ya da aşağı çek → küçül, yukarı çek → aç */
+function tutamakBagla(){
+  var k = document.getElementById("dwKart") || document.getElementById("dwInsaP"); if(!k || k.querySelector(".dwTut")) return;
+  var t = document.createElement("div"); t.className = "dwTut"; t.innerHTML = "<span></span>"; k.insertBefore(t, k.firstChild);
+  var bayrak = k.id === "dwInsaP" ? "insaKucuk" : "kartKucuk"; if(dunya[bayrak]) k.classList.add("kucuk");
+  var bas = null;
+  t.addEventListener("pointerdown", function(e){ bas = { y:e.clientY, t:performance.now() }; try{ t.setPointerCapture(e.pointerId); }catch(er){} e.preventDefault(); });
+  t.addEventListener("pointerup", function(e){ if(!bas) return; var dy = e.clientY - bas.y; bas = null;
+    var kucuk = Math.abs(dy) < 12 ? !k.classList.contains("kucuk") : dy > 0; k.classList.toggle("kucuk", kucuk); dunya[bayrak] = kucuk; k.scrollTop = 0; });
+}
 function kartKapat(){ var y = document.getElementById("dwKartYer"); if(y) y.innerHTML = ""; if(dunya) dunya.secili = null; }
 function etiketler(l, sinif){ l = (l || []).filter(Boolean); return l.length ? l.map(function(t){ return '<span class="' + sinif + '">' + esc(t) + '</span>'; }).join("") : '<span class="dwBosluk">—</span>'; }
 function bosOl(v){ return v ? esc(v) : '<span class="dwBosluk">—</span>'; }
@@ -1375,6 +1415,7 @@ function kartAc(o){
     '<div class="dwAni"><small>Anılar</small><div class="dwAniL" id="dwAniL">' + (anilar.length ? anilar.map(function(a){ return '<div class="' + (a.iyi ? "iyi" : "kotu") + '">' + (a.iyi ? "😊" : "😕") + '<span>' + esc(a.metin) + '<small>' + tarihYaz(a.t) + '</small></span><button data-id="' + esc(a.id) + '" aria-label="Sil">✕</button></div>'; }).join("") : '<span class="dwBosluk" style="font-size:13px">Henüz anı yok</span>') + '</div>' +
     '<div id="dwAniF"></div><div class="dwAniB" id="dwAniB"><button id="dwAniIyi">＋ 😊 İyi anı</button><button id="dwAniKotu">＋ 😕 Kötü anı</button></div></div></div>';
   requestAnimationFrame(function(){ var k = document.getElementById("dwKart"); if(k) k.classList.add("ac"); });
+  tutamakBagla();
   document.getElementById("dwKap").onclick = kartKapat;
   document.getElementById("dwDuz").onclick = function(){ duzenle(o); };
   function aniForm(iyi){
@@ -1459,6 +1500,7 @@ function yerKartAc(b){
     (ev ? '' : '<label>Mesai saatleri</label><div class="dwResB"><input type="number" id="dwMBas" min="0" max="23" value="' + bas + '" style="flex:1"><span style="align-self:center">–</span><input type="number" id="dwMBit" min="0" max="24" value="' + bit + '" style="flex:1"></div>') +
     '<button class="dwAna" id="dwYerKay">Kaydet</button></div>';
   requestAnimationFrame(function(){ var k = document.getElementById("dwKart"); if(k) k.classList.add("ac"); });
+  tutamakBagla();
   document.getElementById("dwKap").onclick = kartKapat;
   [].forEach.call(document.querySelectorAll("#dwYerK button"), function(bt){ bt.onclick = function(){ bt.classList.toggle("on"); }; });
   document.getElementById("dwYerKay").onclick = function(){
@@ -1528,6 +1570,7 @@ function duzenle(o){
     '<label>Etiketler</label><div class="dwSec" id="dwEtk">' + ETIKET.map(function(e){ return '<button type="button" data-e="' + e[0] + '" class="' + ((o.etiket || []).indexOf(e[0]) >= 0 ? "on" : "") + '">' + e[1] + '</button>'; }).join("") + '</div>' +
     '<button class="dwAna" id="dwKay">Kaydet</button>' + (yeni ? '' : '<button class="dwIkinci" id="dwSil">🗑 Karakteri sil</button>') + '</div>';
   requestAnimationFrame(function(){ var k = document.getElementById("dwKart"); if(k) k.classList.add("ac"); });
+  tutamakBagla();
   document.getElementById("dwKap").onclick = kartKapat;
   var not = document.getElementById("dwResNot"), geriB = document.getElementById("dwGeriAl");
   function onizle(){ var on = document.getElementById("dwOn"); on.innerHTML = ""; on.appendChild(is); geriB.disabled = !gecmis.length; }
