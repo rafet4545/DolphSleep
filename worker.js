@@ -256,54 +256,9 @@ async function ses(req, env) {
   return json({ hata: kotaGordu ? "kota" : "ses", detay: String(son && son.message || "") }, 502);
 }
 
-/* ---------- konuşmayı yazıya çevirme: ses kaydı Gemini'ye gider, kelimesi kelimesine yazılır ---------- */
-const YAZI_MODELLER = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite"];
-const YAZI_KOMUT = "Bu ses kaydını KELİMESİ KELİMESİNE yazıya dök. Konuşan kişi Türkçe konuşuyor; genelde rüyasını ya da gününü anlatıyor. " +
-  "Arada İngilizce kelimeler, marka ve ürün adları kullanabilir (ör. Type-C, iPhone, PlayStation, Instagram, laptop, okey, sorry): bunları duyduğu gibi ve orijinal yazımıyla yaz, Türkçe benzer sese çevirme. " +
-  "Türkçe kelimeleri doğru yazımla yaz (ör. labirent, şarj aleti, yurt). Söylenenleri düzeltme, özetleme, yorumlama, sıralarını değiştirme ve kayıtta olmayan hiçbir şey ekleme. " +
-  "Anlamı netleştirmek için sadece noktalama ve büyük harf ekle. 'Eee, ııı' gibi dolgu seslerini yazma. Duyulmayan yeri atla. Kayıt sessizse ya da konuşma yoksa boş döndür. " +
-  "Sadece yazıya dökülmüş metni döndür; başlık, açıklama, tırnak işareti ekleme.";
-async function yaziUret(env, model, b64, ipucu) {
-  const ctrl = new AbortController(), zaman = setTimeout(() => ctrl.abort(), 60000);
-  try {
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-      method: "POST", signal: ctrl.signal,
-      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ inlineData: { mimeType: "audio/wav", data: b64 } }, { text: YAZI_KOMUT + (ipucu ? "\nÖnceki kısımda söylenenler (bağlam için, tekrar yazma): " + ipucu : "") }] }],
-        generationConfig: { temperature: 0 },
-      }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { const e = new Error((j.error && j.error.message) || ("HTTP " + r.status)); e.durum = r.status; throw e; }
-    const c = j.candidates && j.candidates[0];
-    return (c && c.content && c.content.parts ? c.content.parts.filter((x) => !x.thought).map((x) => x.text || "").join("") : "").trim().replace(/^["“]|["”]$/g, "");
-  } finally { clearTimeout(zaman); }
-}
-async function yazi(req, env) {
-  if (!env.GEMINI_KEY) return json({ hata: "anahtar-yok" }, 503);
-  const uid = await girisDogrula(req);
-  if (!uid) return json({ hata: "giris" }, 401);
-  let v; try { v = await req.json(); } catch (_) { return json({ hata: "istek" }, 400); }
-  const b64 = String((v && v.ses) || "");
-  if (b64.length < 200) return json({ metin: "" });
-  if (b64.length > 15000000) return json({ hata: "buyuk" }, 413);
-  const ipucu = String(v.ipucu || "").slice(-400);
-  let son;
-  for (const m of YAZI_MODELLER) {
-    try { return json({ metin: await yaziUret(env, m, b64, ipucu) }); }
-    catch (e) { son = e; if (e.durum === 401 || e.durum === 403) break; }
-  }
-  return json({ hata: son && son.durum === 429 ? "kota" : "yazi", detay: String(son && son.message || "") }, 502);
-}
-
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
-    if (u.pathname === "/api/yazi") {
-      if (req.method !== "POST") return json({ hata: "yontem" }, 405);
-      try { return await yazi(req, env); } catch (e) { return json({ hata: "sunucu", detay: String(e && e.message || e) }, 500); }
-    }
     if (u.pathname === "/api/ses") {
       if (req.method !== "POST") return json({ hata: "yontem" }, 405);
       try { return await ses(req, env); } catch (e) { return json({ hata: "sunucu", detay: String(e && e.message || e) }, 500); }

@@ -65,6 +65,7 @@ html.babaanne #cubuk,html.babaanne #sekmeler,html.babaanne header{visibility:hid
 .bbBuyuk{font-size:23px;line-height:1.5;margin:0}
 .bbKart{margin-top:16px;padding:20px;border-radius:24px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
 .bbYorum{background:rgba(205,184,255,.1);border-color:rgba(205,184,255,.3)}.bbEt{font-size:18px;color:#cdb8ff;margin:0 0 8px;font-weight:700}
+.bbGonder{background:linear-gradient(180deg,#ffd666,#f5b52e)!important;color:#2a1d00!important;font-weight:800!important}
 .bbAlt{background:rgba(255,255,255,.1)!important;color:#eef0ff!important;border:1px solid rgba(255,255,255,.2)!important;font-size:22px!important}
 .bbYaz{width:100%;min-height:45vh;margin-top:14px;padding:18px;border-radius:20px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:#eef0ff;font:inherit;font-size:23px;line-height:1.5;resize:vertical;box-sizing:border-box}
 .bbDinle{margin-top:16px;width:100%;min-height:72px;border-radius:20px;border:0;background:#9fb4ff;color:#0b1030;font-size:24px;font-weight:800;font-family:inherit}
@@ -176,6 +177,8 @@ svg.graf{width:100%;height:auto;display:block}
 #giris img{width:120px;height:120px;border-radius:28px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 #giris h2{margin:6px 0 0;font-size:28px}#giris p{margin:0;color:var(--soluk);max-width:320px;line-height:1.5}
 #giris .ana{max-width:340px}
+.kkSonra{margin-top:18px;background:none;border:0;color:var(--soluk);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
+.kkBuyuk{font-size:20px!important;padding:18px!important}
 #girisEposta,#epForm,#epDogrula{width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;align-items:stretch}
 .epAc{background:none;border:0;color:#9fb4ff;font:inherit;font-size:15px;padding:6px;cursor:pointer}
 .epIn{width:100%;box-sizing:border-box;padding:14px 16px;border-radius:14px;border:1px solid var(--cizgi);background:rgba(255,255,255,.06);color:var(--yazi);font:inherit;font-size:16px}
@@ -425,7 +428,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 38;
+var SURUM = 39;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -762,7 +765,11 @@ function kuruluMu(){ try{ return (window.matchMedia && matchMedia("(display-mode
 function mobilMi(){ var u = navigator.userAgent || ""; return /Android|iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); }
 function iosMu(){ var u = navigator.userAgent || ""; return /iPad|iPhone|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); }
 function uygulamaIciMi(){ return /Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Line\/|Snapchat|TikTok|musical_ly|Twitter|; wv\)/i.test(navigator.userAgent || ""); }
-function kurKapiGerekli(){ return mobilMi() && !kuruluMu(); }
+function kurSonraMi(){ try{ return Date.now() - (+localStorage.getItem("dolphsleep.kurSonra") || 0) < 3*864e5; }catch(e){ return false; } }
+function kurKapiGerekli(){ return mobilMi() && !kuruluMu() && !kurSonraMi(); }
+function androidMu(){ return /Android/i.test(navigator.userAgent || ""); }
+function androidBaskaTarayici(){ var u = navigator.userAgent || ""; return androidMu() && (uygulamaIciMi() || /SamsungBrowser|MiuiBrowser|HeyTapBrowser|OPR\/|Opera|EdgA|Firefox|YaBrowser|UCBrowser|HuaweiBrowser|VivoBrowser|DuckDuckGo/i.test(u) || !/Chrome\//.test(u)); }
+function chromeIntent(){ return "intent://" + location.host + "/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(location.origin + "/") + ";end"; }
 function kurKapiCiz(){
   var k = document.getElementById("kurKapi");
   if(!kurKapiGerekli()){ k.hidden = true; return; }
@@ -770,6 +777,8 @@ function kurKapiCiz(){
   var ua = navigator.userAgent || "", ios = iosMu(), iosBaska = ios && /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua), h;
   if(window.__kuruldu){
     h = '<h2>Yüklendi ✅</h2><p>Şimdi bu sayfayı kapat ve ana ekrandaki <b>DolphSleep</b> 🐬 simgesinden aç.</p>';
+  } else if(androidBaskaTarayici()){
+    h = '<h2>Chrome\'da aç 🌐</h2><p>Uygulama olarak yüklemek için bu sayfa <b>Chrome</b>\'da açılmalı.</p><button class="ana kkBuyuk" id="kkChrome">🌐 Chrome\'da aç</button><button class="ikinci" id="kkKopya">🔗 Linki kopyala</button>';
   } else if(uygulamaIciMi()){
     h = '<h2>Tarayıcıda aç</h2><p>Bu sayfa bir uygulamanın içinde açıldı, buradan yüklenemiyor.</p><ol><li>Sağ üstteki <span class="sem">⋮</span> ya da <span class="sem">⋯</span> menüsüne dokun</li><li><b>'+(ios ? "Safari'de aç" : "Tarayıcıda aç / Chrome'da aç")+'</b>\'ı seç</li></ol><button class="ana" id="kkKopya">🔗 Linki kopyala</button>';
   } else if(iosBaska){
@@ -781,7 +790,10 @@ function kurKapiCiz(){
   } else {
     h = '<h2>Önce telefonuna yükle 📲</h2><p>DolphSleep sadece ana ekrandan açılır.</p><ol><li>Sağ üstteki <span class="sem">⋮</span> menüsüne dokun</li><li><b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>\'yi seç</li><li><b>Yükle</b>\'ye bas, sonra ana ekrandaki 🐬 simgesinden aç</li></ol><p style="font-size:13px">Samsung Internet\'te: alttaki <span class="sem">☰</span> → <b>Sayfayı ekle</b> → <b>Ana ekran</b></p>';
   }
+  if(!window.__kuruldu) h += '<button class="kkSonra" id="kkSonra">Şimdi değil, tarayıcıda devam et</button>';
   k.innerHTML = '<img src="icon-512.png" alt=""><h2 style="font-size:28px">DolphSleep</h2>'+h;
+  var ch = document.getElementById("kkChrome"); if(ch) ch.onclick = function(){ location.href = chromeIntent(); };
+  var so = document.getElementById("kkSonra"); if(so) so.onclick = function(){ try{ localStorage.setItem("dolphsleep.kurSonra", String(Date.now())); }catch(e){} k.hidden = true; };
   var y = document.getElementById("kkYukle"); if(y) y.onclick = function(){ var o = kurOlay; if(!o) return; kurOlay = null; o.prompt(); (o.userChoice || Promise.resolve({})).then(function(r){ if(r && r.outcome === "accepted") window.__kuruldu = true; kurKapiCiz(); }); };
   var c = document.getElementById("kkKopya"); if(c) c.onclick = function(){ var u = location.origin + "/"; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function(){ toast("Link kopyalandı ✅"); }, function(){ prompt("Linki kopyala:", u); }); };
 }
@@ -919,7 +931,13 @@ document.getElementById("epDogruladim").onclick = function(){
     toast("Henüz doğrulanmamış. E-postadaki linke tıkladın mı?");
   }).catch(epHata).then(function(){ b.disabled = false; });
 };
-document.getElementById("epTekrar").onclick = function(){ if(kullanici) FBS.A.sendEmailVerification(kullanici).then(function(){ toast("Link tekrar gönderildi 📧"); }).catch(epHata); };
+document.getElementById("epTekrar").onclick = function(){
+  var b = this; if(!kullanici || b.disabled) return; b.disabled = true;
+  FBS.A.sendEmailVerification(kullanici).then(function(){ toast("Link tekrar gönderildi 📧"); }).catch(epHata).then(function(){
+    var n = 60; b.textContent = "Tekrar gönder ("+n+")";
+    var z = setInterval(function(){ n--; if(n <= 0){ clearInterval(z); b.disabled = false; b.textContent = "Linki tekrar gönder"; } else b.textContent = "Tekrar gönder ("+n+")"; }, 1000);
+  });
+};
 document.getElementById("epCikis").onclick = function(){ FBS.A.signOut(FBS.auth).then(function(){ location.reload(); }); };
 function profil(){ return veri.profil || {}; }
 function gorunenAd(){ var p = profil(); return p.ozelAd || (kullanici && kullanici.displayName) || p.ad || ""; }
@@ -2673,15 +2691,26 @@ function bbDetay(id, ayniSayfa){
     '<p class="bbTarih">'+esc(gunKisa(k.gun))+'</p><h2 class="bbBas" style="margin-top:4px">'+esc(x.baslik || "Rüyam")+'</h2>'+
     '<div class="bbKart"><p class="bbBuyuk" id="bbM1">'+esc(x.metin || x.ham || "")+'</p><button class="bbDinle" id="bbD1">🔊 Rüyamı dinle</button></div>'+
     (x.yorum && x.yorum.metin ? '<div class="bbKart bbYorum"><p class="bbEt">Yorumu</p><p class="bbBuyuk" id="bbM2">'+esc(x.yorum.metin)+'</p><button class="bbDinle" id="bbD2">🔊 Yorumu dinle</button></div>' : '')+
+    '<button class="bbDinle bbGonder" id="bbGonder">💌 Rafet\'e gönder</button>'+
     '<button class="bbDinle bbAlt" id="bbDuz">✏️ Klavyeyle düzenle</button><button class="bbDinle bbAlt" id="bbYen">🔄 Yeniden yorumla</button>';
   bbBagLogo();
   document.getElementById("bbDuz").onclick = function(){ bbDuzenle(id); };
+  document.getElementById("bbGonder").onclick = function(){ bbGonder(id); };
   document.getElementById("bbYen").onclick = function(){ bbYenidenYorumla(id); };
   document.getElementById("bbGeri").onclick = function(){ history.back(); };
   document.getElementById("bbD1").onclick = function(){ bbOkuEl("bbM1"); };
   var d2 = document.getElementById("bbD2"); if(d2) d2.onclick = function(){ bbOkuEl("bbM2"); };
   bbDevamCiz("bbM1"); if(d2) bbDevamCiz("bbM2");
   window.scrollTo(0, 0);
+}
+
+/* ---------- 💌 Rafet'e gönder: telefonun paylaş ekranı (WhatsApp), sunucuya bir şey gitmez ---------- */
+function bbGonder(id){
+  var x = rAcik[id], k = R.kayit[id]; if(!x || !k) return;
+  var t = "🌙 Rüyam · " + gunKisa(k.gun) + "\n\n" + (x.metin || x.ham || "") + (x.yorum && x.yorum.metin ? "\n\n🔮 Yorumu:\n" + x.yorum.metin : "");
+  function wa(){ location.href = "https://wa.me/?text=" + encodeURIComponent(t); }
+  if(navigator.share) navigator.share({ text:t }).catch(function(e){ if(!e || e.name !== "AbortError") wa(); });
+  else wa();
 }
 
 /* ---------- klavyeyle düzenleme ve yeniden yorum ---------- */
@@ -2932,93 +2961,6 @@ function anYorumla(k, aid){
     gunGuncelle(k, function(x){ x.anlar.forEach(function(y){ if(y.id === aid) y.ai = { metin:m, d:Date.now() }; }); });
   }).catch(function(e){ toast("Yorum şu an yapılamadı"); }).then(function(){ delete anYorumIs[aid]; if(aktifSekme===S_GUN && gGun === k && !perde.classList.contains("ac")) gunCiz(); });
 }
-
-/* ---------- konuşmayı yazıya çevirme (Gemini) ----------
-   Telefonun kendi tanıması İngilizce kelimeleri ve bazı Türkçe kelimeleri yanlış duyuyordu ("Type-C" → "Tayyip").
-   Artık ses kaydedilir; bitince 16 kHz WAV'a çevrilip Worker üzerinden Gemini'ye gider, kelimesi kelimesine yazılır.
-   Uzun kayıt en sessiz yerlerden ~2,5 dakikalık parçalara bölünür. Hata olursa kayıt bellekte kalır, "Tekrar dene" ile yeniden gönderilir. */
-var KAYIT_MAX = 15*60*1000;
-function sesKayit(olay){   // olay: { seviye(0..1), sure(ms), durdu() }
-  var k = { parcalar:[], bitti:false, iptal:false };
-  if(!navigator.mediaDevices || !window.MediaRecorder) return Promise.reject(new Error("destek"));
-  return navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1 } }).then(function(akis){
-    k.akis = akis;
-    var tur = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].filter(function(t){ try{ return MediaRecorder.isTypeSupported(t); }catch(e){ return false; } })[0];
-    k.mr = tur ? new MediaRecorder(akis, { mimeType:tur, audioBitsPerSecond:64000 }) : new MediaRecorder(akis);
-    k.mr.ondataavailable = function(e){ if(e.data && e.data.size) k.parcalar.push(e.data); };
-    k.bas = Date.now();
-    try{
-      var AC = window.AudioContext || window.webkitAudioContext; k.ac = new AC(); var an = k.ac.createAnalyser(); an.fftSize = 512;
-      k.ac.createMediaStreamSource(akis).connect(an); var buf = new Uint8Array(an.fftSize);
-      (function dong(){ if(k.bitti) return; an.getByteTimeDomainData(buf); var m = 0; for(var i=0;i<buf.length;i++) m = Math.max(m, Math.abs(buf[i]-128)); if(olay && olay.seviye) olay.seviye(Math.min(1, m/60), Date.now()-k.bas); requestAnimationFrame(dong); })();
-    }catch(e){}
-    k.zam = setTimeout(function(){ if(!k.bitti && olay && olay.durdu) olay.durdu(); }, KAYIT_MAX);
-    k.mr.start(1000);
-    k.dur = function(){
-      return new Promise(function(ok){
-        if(k.bitti) return ok(new Blob(k.parcalar, { type:k.mr.mimeType || "audio/webm" }));
-        k.bitti = true; clearTimeout(k.zam);
-        k.mr.onstop = function(){ sesKapat(k); ok(new Blob(k.parcalar, { type:k.mr.mimeType || "audio/webm" })); };
-        try{ k.mr.stop(); }catch(e){ sesKapat(k); ok(new Blob(k.parcalar)); }
-      });
-    };
-    k.vazgec = function(){ k.bitti = true; clearTimeout(k.zam); try{ k.mr.onstop = null; k.mr.stop(); }catch(e){} sesKapat(k); };
-    return k;
-  });
-}
-function sesKapat(k){ try{ k.akis.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} try{ k.ac && k.ac.close(); }catch(e){} }
-function wav16(f){   // Float32 (16 kHz mono) → WAV baytları
-  var n = f.length, b = new ArrayBuffer(44 + n*2), d = new DataView(b);
-  function yz(o, t){ for(var i=0;i<t.length;i++) d.setUint8(o+i, t.charCodeAt(i)); }
-  yz(0,"RIFF"); d.setUint32(4, 36+n*2, true); yz(8,"WAVE"); yz(12,"fmt "); d.setUint32(16,16,true); d.setUint16(20,1,true); d.setUint16(22,1,true);
-  d.setUint32(24,16000,true); d.setUint32(28,32000,true); d.setUint16(32,2,true); d.setUint16(34,16,true); yz(36,"data"); d.setUint32(40,n*2,true);
-  for(var i=0;i<n;i++){ var x = Math.max(-1, Math.min(1, f[i])); d.setInt16(44+i*2, x < 0 ? x*0x8000 : x*0x7fff, true); }
-  return new Uint8Array(b);
-}
-function bayt64(u){ var s = "", P = 0x8000; for(var i=0;i<u.length;i+=P) s += String.fromCharCode.apply(null, u.subarray(i, i+P)); return btoa(s); }
-function sesParcala(f){   // ~150 sn'lik parçalar, kesim en sessiz yerden
-  var MAX = 150*16000, PEN = 5*16000, P = [], bas = 0;
-  while(bas < f.length){
-    var son = f.length;
-    if(f.length - bas > MAX){
-      var hedef = bas + MAX, eniyi = hedef, enaz = Infinity;
-      for(var x = hedef - PEN; x < hedef; x += 1600){ var e = 0; for(var y = x; y < x+1600; y++) e += f[y]*f[y]; if(e < enaz){ enaz = e; eniyi = x + 800; } }
-      son = eniyi;
-    }
-    var p = f.subarray(bas, son), tepe = 0; for(var z=0; z<p.length; z+=8) tepe = Math.max(tepe, Math.abs(p[z]));
-    if(tepe > 0.02 && p.length > 8000) P.push(p);   // sessiz parçayı gönderme (boşluktan yazı uydurmasın)
-    bas = son;
-  }
-  return P;
-}
-function sesiCoz(blob){
-  return blob.arrayBuffer().then(function(ab){
-    var AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
-    return new Promise(function(ok, no){ ac.decodeAudioData(ab, ok, no); }).then(function(buf){ try{ ac.close(); }catch(e){}
-      var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, uz = Math.max(1, Math.ceil(buf.duration*16000)), off = new OAC(1, uz, 16000);
-      var src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start(0);
-      return off.startRendering();
-    }).then(function(r){ return r.getChannelData(0); });
-  });
-}
-function sesiYaziyaCevir(blob, ilerleme){
-  return sesiCoz(blob).then(function(f){
-    var P = sesParcala(f), sonuc = [], i = 0;
-    if(!P.length) return "";
-    function sonraki(){
-      if(i >= P.length) return Promise.resolve(sonuc.join(" ").replace(/\s+/g, " ").trim());
-      if(ilerleme) ilerleme(i, P.length);
-      var b64 = bayt64(wav16(P[i]));
-      return kullanici.getIdToken().then(function(tok){
-        return fetch("/api/yazi", { method:"POST", headers:{ "content-type":"application/json", "authorization":"Bearer "+tok }, body:JSON.stringify({ ses:b64, ipucu:sonuc.join(" ").slice(-400) }) });
-      }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.hata || ("http"+r.status)); return j; }); })
-        .then(function(j){ if(j.metin) sonuc.push(j.metin); i++; return sonraki(); });
-    }
-    if(!kullanici) return Promise.reject(new Error("giris"));
-    return sonraki();
-  });
-}
-function sureYazi(ms){ var s = Math.floor(ms/1000); return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2); }
 
 /* ---------- sesle yazma: her yazı kutusunda küçük 🎤, konuştukça kelime kelime anında yazılır ----------
    Bitince "✨ Düzelt" çıkar: basılırsa sadece söylenen kısım (yazı olarak) Gemini'ye gider, yanlış duyulan kelimeler düzeltilir. */
