@@ -60,6 +60,10 @@ h1{font-size:clamp(48px,14vw,84px);font-weight:900;letter-spacing:-1.5px;line-he
 .ses.calar::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(255,217,138,.5);animation:dalga 2s ease-out infinite}
 @keyframes dalga{from{transform:scale(.85);opacity:1}to{transform:scale(1.35);opacity:0}}
 .sesIpucu{position:fixed;right:76px;bottom:calc(26px + env(safe-area-inset-bottom));z-index:5;font-size:13px;color:#e3e7ff;background:rgba(10,16,44,.55);padding:7px 12px;border-radius:99px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:opacity .6s}
+.dunyaKutu{margin-top:14px;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.14);background:#0b1236;position:relative}
+.dunyaKutu canvas{display:block;width:100%;height:230px}
+.dunyaKutu .saat{position:absolute;left:12px;top:10px;font-size:12px;font-weight:700;padding:5px 10px;border-radius:99px;background:rgba(10,16,44,.6);color:#ffe08a}
+.yeni{display:inline-block;font-size:11px;font-weight:800;letter-spacing:1px;padding:3px 8px;border-radius:99px;background:#ffd666;color:#2a1d00;margin-left:6px;vertical-align:middle}
 @media (prefers-reduced-motion:reduce){.kart{transition:none;opacity:1;transform:none}.kahraman img,.btn,.asagi{animation:none}}
 </style>
 </head>
@@ -120,6 +124,22 @@ h1{font-size:clamp(48px,14vw,84px);font-weight:900;letter-spacing:-1.5px;line-he
     </div>
   </section>
 
+  <section data-ekran="dunya">
+    <div class="kart">
+      <div class="etiket">🏠 Dolph World <span class="yeni">YENİ</span></div>
+      <h2>Kendi küçük dünyanı kur</h2>
+      <p>Arkadaşlarını sevimli karakterler olarak ekle, şehrini istediğin gibi kur. Kim kiminle arkadaş, kim nerede oturuyor, kim nerede çalışıyor, sen belirle.</p>
+      <div class="dunyaKutu"><canvas id="dunyaCv"></canvas><span class="saat" id="dunyaSaat">☀️ Gündüz</span></div>
+      <ul>
+        <li><span>👥</span><span>Fotoğrafından chibi karakter yap, dokununca bilgileri ve anıları açılsın</span></li>
+        <li><span>💕</span><span>Arkadaş, sevgili, aile, küs… karakterler ilişkilerine göre davranır</span></li>
+        <li><span>🛠</span><span>Ev, villa, apartman, hastane, okul, gym, market, kokoreççi, futbol sahası, koşu pisti: hepsini sen yerleştir, yolunu sen çiz</span></li>
+        <li><span>🌙</span><span>Gece evlerine döner, mesaide işlerine gider; şehrin ışıkları yanar</span></li>
+        <li><span>💭</span><span>Karakterin rüyalarında ve günlerinde ne kadar geçtiğini gör</span></li>
+      </ul>
+    </div>
+  </section>
+
   <section class="son" data-ekran="son">
     <h2>Bu gece<br>başla 🐬</h2>
     <p>Ücretsiz. Telefonuna uygulama gibi yüklenir, Google hesabınla girersin.</p>
@@ -147,6 +167,55 @@ h1{font-size:clamp(48px,14vw,84px);font-weight:900;letter-spacing:-1.5px;line-he
   }, 60);
   document.addEventListener("visibilitychange", function(){ if(document.hidden) a.pause(); else if(acik) a.play().catch(function(){}); });
   guncelle();
+})();
+</script>
+<script>
+/* Dolph World önizlemesi: küçük izometrik şehir, gece-gündüz döngüsü */
+(function(){
+  var cv = document.getElementById("dunyaCv"); if(!cv) return;
+  var x = cv.getContext("2d"), etiket = document.getElementById("dunyaSaat"), W, H, D;
+  function boyut(){ D = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * D; cv.height = H * D; }
+  addEventListener("resize", boyut); boyut();
+  var TW = 40, TH = 20, n = 9;
+  function izo(a, b){ return { x:W / 2 + (a - b) * TW / 2, y:28 + (a + b) * TH / 2 }; }
+  function karo(a, b, renk){ var p = izo(a, b); x.fillStyle = renk; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x + TW / 2, p.y + TH / 2); x.lineTo(p.x, p.y + TH); x.lineTo(p.x - TW / 2, p.y + TH / 2); x.closePath(); x.fill(); }
+  function up(p, h){ return { x:p.x, y:p.y - h }; }
+  function poly(l, renk){ x.fillStyle = renk; x.beginPath(); x.moveTo(l[0].x, l[0].y); for(var i = 1; i < l.length; i++) x.lineTo(l[i].x, l[i].y); x.closePath(); x.fill(); }
+  var yol = {}; for(var i = 0; i < n; i++){ yol[i + ",4"] = 1; yol["4," + i] = 1; }
+  var evler = [{ a:1, b:1, c:["#efe2c9", "#d9c7a6", "#b5523b", "#8f3d2b"] }, { a:6, b:1, c:["#dfeaf2", "#c6d6e2", "#4f7fb8", "#3c6494"] }, { a:1, b:6, c:["#f3dfe2", "#e2c6ca", "#a45d8a", "#834670"] }, { a:6, b:6, c:["#f6e7d0", "#e5d1b4", "#5f9b6a", "#477a51"] }];
+  var agaclar = [[0, 3], [3, 0], [8, 3], [3, 8], [8, 8], [0, 8], [8, 0]];
+  var kisiler = [{ r:"#ffd666", y:0, h:.12 }, { r:"#ff8fb0", y:.5, h:.1 }, { r:"#7fd4ff", y:.25, h:.08 }];
+  function ev(e, gece){
+    var a = e.a, b = e.b, A = izo(a, b), B = izo(a + 2, b), C = izo(a + 2, b + 2), Dd = izo(a, b + 2), h = 30;
+    poly([Dd, C, up(C, h), up(Dd, h)], e.c[0]); poly([C, B, up(B, h), up(C, h)], e.c[1]);
+    var tA = up(A, h), tB = up(B, h), tC = up(C, h), tD = up(Dd, h), tepe = { x:(tA.x + tC.x) / 2, y:(tA.y + tC.y) / 2 - 22 };
+    poly([tD, tC, tepe], e.c[2]); poly([tC, tB, tepe], e.c[3]);
+    [[.35, 10], [.7, 10]].forEach(function(w){ var p = { x:Dd.x + (C.x - Dd.x) * w[0], y:Dd.y + (C.y - Dd.y) * w[0] }; poly([up(p, w[1]), up({ x:p.x + 8, y:p.y + 4 }, w[1]), up({ x:p.x + 8, y:p.y + 4 }, w[1] + 9), up(p, w[1] + 9)], gece ? "#ffd97a" : "#9fd0ee"); });
+  }
+  function agac(a, b){ var p = izo(a + .5, b + .5); x.fillStyle = "#6b4a33"; x.fillRect(p.x - 2, p.y - 14, 4, 14); x.fillStyle = "#2f7d55"; x.beginPath(); x.arc(p.x, p.y - 20, 11, 0, 7); x.fill(); x.fillStyle = "#4fae7b"; x.beginPath(); x.arc(p.x - 3, p.y - 24, 6, 0, 7); x.fill(); }
+  function kisi(k, t){ var u = (t * k.h + k.y) % 1, a, b; if(u < .5){ a = u * 2 * (n - 1) + .5; b = 4.5; } else { a = 4.5; b = (u - .5) * 2 * (n - 1) + .5; }
+    var p = izo(a, b), z = Math.abs(Math.sin(t * 9 + k.y * 10)) * 3; x.fillStyle = "rgba(0,0,0,.2)"; x.beginPath(); x.ellipse(p.x, p.y, 6, 2.5, 0, 0, 7); x.fill();
+    x.fillStyle = k.r; x.fillRect(p.x - 4, p.y - 16 - z, 8, 11); x.fillStyle = "#f9e0cd"; x.beginPath(); x.arc(p.x, p.y - 21 - z, 6.5, 0, 7); x.fill(); x.fillStyle = "#3a2a20"; x.beginPath(); x.arc(p.x, p.y - 23 - z, 6.5, Math.PI, 0); x.fill(); return { d:a + b, p:p }; }
+  var bas = performance.now();
+  function kare(){
+    requestAnimationFrame(kare);
+    var r = cv.getBoundingClientRect(); if(r.bottom < 0 || r.top > innerHeight) return;
+    var t = (performance.now() - bas) / 1000, dongu = (t % 16) / 16, gece = dongu > .5;
+    var karan = Math.max(0, Math.sin((dongu - .5) * Math.PI * 2)) * .6;
+    etiket.textContent = gece ? "🌙 Gece" : "☀️ Gündüz";
+    x.setTransform(D, 0, 0, D, 0, 0); x.fillStyle = gece ? "#0f1533" : "#bfe3f2"; x.fillRect(0, 0, W, H);
+    for(var b = 0; b < n; b++) for(var a = 0; a < n; a++) karo(a, b, yol[a + "," + b] ? "#e3cc96" : ((a + b) % 2 ? "#7cc86a" : "#76c063"));
+    var l = [];
+    evler.forEach(function(e){ l.push({ d:e.a + e.b + 3.9, f:function(){ ev(e, gece); } }); });
+    agaclar.forEach(function(g){ l.push({ d:g[0] + g[1] + 1, f:function(){ agac(g[0], g[1]); } }); });
+    kisiler.forEach(function(k){ var u = (t * k.h + k.y) % 1, d = u < .5 ? u * 2 * (n - 1) + 5 : 5 + (u - .5) * 2 * (n - 1); l.push({ d:d, f:function(){ kisi(k, t); } }); });
+    l.sort(function(p, q){ return p.d - q.d; }).forEach(function(o){ o.f(); });
+    if(karan > 0){ x.fillStyle = "rgba(8,12,42," + karan + ")"; x.fillRect(0, 0, W, H);
+      x.globalCompositeOperation = "lighter";
+      [[4.5, 1.5], [1.5, 4.5], [7.5, 4.5], [4.5, 7.5]].concat(evler.map(function(e){ return [e.a + 1, e.b + 2.2]; })).forEach(function(q){ var p = izo(q[0], q[1]), g = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, 34); g.addColorStop(0, "rgba(255,210,120," + (karan * .55) + ")"); g.addColorStop(1, "rgba(255,210,120,0)"); x.fillStyle = g; x.fillRect(p.x - 34, p.y - 34, 68, 68); });
+      x.globalCompositeOperation = "source-over"; }
+  }
+  kare();
 })();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
