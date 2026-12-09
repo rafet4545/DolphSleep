@@ -25,6 +25,7 @@ main{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 16px 6px;max-width:492px;width:100%;margin:0 auto;flex:none}
 .logo{display:flex;align-items:center;gap:10px}
 .logo img{width:40px;height:40px;border-radius:11px}
+.evBtn{width:44px;height:44px;border:0;padding:0;border-radius:12px;background:none;cursor:pointer;transition:transform .15s}.evBtn:active{transform:scale(.9)}.evBtn svg{width:100%;height:100%;display:block}
 header h1{font-size:20px;margin:0;letter-spacing:.2px}
 header small{color:var(--soluk);font-size:13px}
 .hesapBtn{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.07);border:1px solid var(--cizgi);color:var(--yazi);border-radius:99px;padding:6px 12px 6px 6px;font-size:13px;cursor:pointer;max-width:48%}
@@ -358,7 +359,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <canvas class="yildiz" id="yildiz"></canvas>
 <main>
   <header>
-    <div class="logo"><img src="icon-192.png" alt=""><div><small id="tarih" style="font-size:15px;font-weight:600;color:var(--yazi)"></small></div></div>
+    <div class="logo"><button class="evBtn" id="evBtn" aria-label="Dolph World"></button><div><small id="tarih" style="font-size:15px;font-weight:600;color:var(--yazi)"></small></div></div>
     <div class="ustBtn"><button class="hesapBtn" id="hesapBtn"><span class="bos">👤</span><span>Giriş yap</span></button></div>
   </header>
   <div id="bulutUyari" hidden></div>
@@ -428,7 +429,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 39;
+var SURUM = 40;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -2636,8 +2637,7 @@ function bbAuthKontrol(){
 function bbOzet(t){ return crypto.subtle.digest("SHA-256", new TextEncoder().encode("dolphsleep-bb:"+t)).then(function(b){ return Array.from(new Uint8Array(b)).map(function(x){ return ("0"+x.toString(16)).slice(-2); }).join(""); }); }
 /* 20 dokunuş sayacı (aralar 1.5 sn'den kısa olmalı) */
 var bbSay = 0, bbSon = 0;
-function bbDokun(){ if(!adminMi()) return; var t = Date.now(); bbSay = (t - bbSon < 1500) ? bbSay + 1 : 1; bbSon = t; if(bbSay >= 20){ bbSay = 0; bbPinSor(); } }
-(function(){ var l = document.querySelector("header .logo img") || document.querySelector(".logo img"); if(l) l.addEventListener("click", bbDokun); })();
+function bbDokun(){}   /* v40: gizli 20 dokunuş kaldırıldı (babaanne modu hesaba bağlı) */
 function bbPinSor(){
   var acik = babaanneMi(), d = document.createElement("div"); d.id = "bbPin";
   d.innerHTML = '<div class="bbPinK"><h3>'+(acik ? 'Babaanne modundan çık' : 'Babaanne modu')+'</h3><p>Şifreyi gir</p><input type="password" inputmode="numeric" class="sifreIn" id="bbPinIn" maxlength="8" autocomplete="off"><button class="ana" id="bbPinOk">Tamam</button><button class="ikinci" id="bbPinX">Vazgeç</button></div>';
@@ -3446,6 +3446,28 @@ function konumSor(){
 setTimeout(function(){ if(kullanici) konumSor(); else setTimeout(function(){ if(kullanici) konumSor(); }, 5000); }, 3500);
 try{ if(ayar.konum && navigator.permissions) navigator.permissions.query({ name:"geolocation" }).then(function(d){ if(d.state === "granted") konumAl(true); }); }catch(e){}
 copTemizle();
+</script>
+<script>
+/* v40 Dolph World: ev ikonu (pencere saate göre yanar) + world.js'i ilk açılışta yükle */
+window.evIkonSvg = function(){
+  var h = new Date().getHours(), gece = h >= 19 || h < 7, pen = gece ? "#ffd97a" : "#9fd0ee";
+  return '<svg viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="'+(gece?"#1d2552":"#bfe3f2")+'"/>'+(gece?'<circle cx="34" cy="10" r="4" fill="#fff3c4"/>':'<circle cx="34" cy="10" r="4.5" fill="#ffd25a"/>')+
+    '<path d="M4 36 Q22 30 40 36 V44 H4Z" fill="#7cc86a"/><path d="M11 22 L22 12 L33 22 V35 H11Z" fill="#efe2c9"/><path d="M8 23 L22 10 L36 23" fill="none" stroke="#b5523b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'+
+    '<rect x="15" y="24" width="6" height="5" rx="1" fill="'+pen+'"/><rect x="24" y="26" width="5" height="9" rx="1" fill="#7a5a3c"/>'+(gece?'<rect x="15" y="24" width="6" height="5" rx="1" fill="#ffd97a" opacity=".5"><animate attributeName="opacity" values=".5;.15;.5" dur="3s" repeatCount="indefinite"/></rect>':'')+'</svg>';
+};
+(function(){
+  var b = document.getElementById("evBtn"); if(!b) return;
+  function ciz(){ b.innerHTML = window.evIkonSvg(); } ciz(); setInterval(ciz, 600000);
+  var yukleniyor = false;
+  b.addEventListener("click", function(){
+    if(window.dolphWorld) return window.dolphWorld.ac();
+    if(yukleniyor) return; yukleniyor = true;
+    var s = document.createElement("script"); s.src = "world.js?v=" + SURUM;
+    s.onload = function(){ yukleniyor = false; window.dolphWorld && window.dolphWorld.ac(); };
+    s.onerror = function(){ yukleniyor = false; toast("Dolph World yüklenemedi, internetini kontrol et"); };
+    document.head.appendChild(s);
+  });
+})();
 </script>
 </body>
 </html>
