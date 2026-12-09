@@ -24,7 +24,7 @@ function sinir(v, a, b){ return Math.max(a, Math.min(b, v)); }
 
 function acikYaricap(){
   var n = 0; try{ gercekGeceler().forEach(function(g){ if(degerlendir(g).tam) n++; }); }catch(e){}
-  return { r:Math.min(MERKEZ - 2, 15 + n * 0.5), n:n };
+  return { r:Math.min(MERKEZ - 2, 18 + n * 0.5), n:n };
 }
 
 /* ---------- harita üretimi (her cihazda aynı) ---------- */
@@ -37,7 +37,7 @@ var BINALAR = [
 ];
 var YERLER = [
   { k:"kokorec", tur:"kokorec", ad:"Kokoreççi", e:"🔥", x:30, y:43, w:3, h:2, bas:10, bit:22, kapi:[31.5, 45.6], gez:true },
-  { k:"fabrika", tur:"fabrika", ad:"Fabrika", e:"🏭", x:45, y:40, w:3, h:3, bas:8, bit:17, kapi:[48.5, 41.5] },
+  { k:"fabrika", tur:"fabrika", ad:"Fabrika", e:"🏭", x:26, y:23, w:3, h:3, bas:8, bit:17, kapi:[29.5, 24.5] },
   { k:"tarla", tur:"tarla", ad:"Üzüm tarlası", e:"🍇", x:40, y:25, w:4, h:3, bas:7, bit:15, kapi:[44.5, 26.5], gez:true }
 ];
 var RENKLER = [ ["#efe2c9", "#d9c7a6", "#b5523b", "#8f3d2b"], ["#f4e3c3", "#e2cfa8", "#e05a4f", "#b8433a"], ["#dfeaf2", "#c6d6e2", "#4f7fb8", "#3c6494"],
@@ -671,7 +671,8 @@ function kokorecCiz(x, b, t, on){
 function fabrikaCiz(x, b, t){
   var x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h, H = 64, A = izo(x0, y0), B = izo(x1, y0), C = izo(x1, y1), D = izo(x0, y1);
   var bc = yukari(izo(x0 + .6, y0 + .6), H); x.fillStyle = "#8b5a4a"; x.fillRect(bc.x - 8, bc.y - 70, 16, 70); x.fillStyle = "#6f4638"; x.fillRect(bc.x - 9, bc.y - 74, 18, 6);
-  for(var d = 0; d < 6; d++){ var ph = (t * .22 + d / 6) % 1; x.fillStyle = "rgba(200,200,205," + (.6 * (1 - ph)) + ")"; x.beginPath(); x.arc(bc.x + ph * 30 + Math.sin(ph * 5 + d) * 5, bc.y - 78 - ph * 70, 7 + ph * 16, 0, 7); x.fill(); }
+  var fm = izo(x0 + b.w / 2, y0 + b.h / 2), mm = izo(MERKEZ, MERKEZ), ux = fm.x - mm.x, uy = fm.y - mm.y, ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;   // duman şehirden uzağa savrulur
+  for(var d = 0; d < 6; d++){ var ph = (t * .22 + d / 6) % 1; x.fillStyle = "rgba(200,200,205," + (.6 * (1 - ph)) + ")"; x.beginPath(); x.arc(bc.x + ux * ph * 60 + Math.sin(ph * 5 + d) * 5, bc.y - 78 - ph * 60 + uy * ph * 40, 7 + ph * 16, 0, 7); x.fill(); }
   cokgen(x, [D, C, yukari(C, H), yukari(D, H)], "#b9bec6");
   cokgen(x, [B, C, yukari(C, H), yukari(B, H)], "#a3a9b2");
   for(var i = 0; i < 3; i++){   // testere çatı
