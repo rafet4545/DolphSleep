@@ -542,7 +542,7 @@ function muzikSus(sn){ var m = SES.muzik; SES.muzik = null; if(!m || !SES.ctx) r
 function muzikAyarla(){
   if(!SES.ctx || !dunya) return; var ad = muzikSec(); if(ad === SES.muzikAd) return; SES.muzikAd = ad;
   sesYukle(ad).then(function(b){ if(!b || SES.muzikAd !== ad || !dunya) return; var c = SES.ctx, s = c.createBufferSource(), g = c.createGain();
-    s.buffer = b; s.loop = true; s.loopStart = 0; s.loopEnd = Math.min(b.duration, 8); g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(.3, c.currentTime + 2.5);
+    s.buffer = b; s.loop = true; s.loopStart = 0; s.loopEnd = Math.min(b.duration, { muzik_gunesli:19.2, muzik_yagmurlu:60 / 84 * 32, muzik_karli:60 / 90 * 32, muzik_gece:60 / 66 * 32 }[ad] || b.duration); g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(.3, c.currentTime + 2.5);
     s.connect(g); g.connect(SES.ana); s.start(); muzikSus(2); SES.muzik = { s:s, g:g }; });
 }
 function muzikDur(){ SES.muzikAd = null; muzikSus(1.2); }
