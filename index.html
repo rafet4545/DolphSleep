@@ -8,6 +8,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="DolphSleep">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>DolphSleep</title>
@@ -429,7 +433,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 48;
+var SURUM = 49;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -1014,9 +1018,11 @@ function hesapCiz(){
   if(kullanici){
     var ad = gorunenAd().split(" ")[0] || "Hesap", ft = gorunenFoto();
     b.innerHTML = (ft ? '<img src="'+esc(ft)+'" alt="" referrerpolicy="no-referrer">' : '<span class="bos">🐬</span>')+'<span>'+esc(ad)+'</span>';
-  } else b.innerHTML = '<span class="bos">👤</span><span>Giriş yap</span>';
+  } else if(!authHazir && dahaOnceGirdi()){ var sa = ""; try{ sa = localStorage.getItem("dolphsleep.sonAd") || ""; }catch(e){} b.innerHTML = '<span class="bos">🐬</span><span>'+esc(sa || "Hesap")+'</span>'; }
+  else b.innerHTML = '<span class="bos">👤</span><span>Giriş yap</span>';
+  if(kullanici){ try{ localStorage.setItem("dolphsleep.sonAd", gorunenAd().split(" ")[0] || ""); }catch(e){} }
   var y = document.getElementById("bulutYazi");
-  y.textContent = !kullanici ? "Kayıtlar sadece bu cihazda. Telefon ve tablet aynı olsun diye giriş yap." :
+  y.textContent = (!kullanici && !authHazir && dahaOnceGirdi()) ? "☁️ Hesabın açılıyor…" : !kullanici ? "Kayıtlar sadece bu cihazda. Telefon ve tablet aynı olsun diye giriş yap." :
     bulutDurum==="tamam" ? "☁️🔒 Kayıtların hesabında şifreli, tüm cihazlarda aynı" : bulutDurum==="yukleniyor" ? "☁️ Eşitleniyor…" :
     bulutDurum==="izin" ? "☁️ Bulut kaydı henüz açık değil, kayıtlar bu cihazda tutuluyor" : bulutDurum==="kilitli" ? "🔒 Şifreni girince kayıtların şifreli olarak eşitlenir" : bulutDurum==="hata" ? "☁️ Bulutla eşitlenemedi, tekrar denenecek" : "";
 }
