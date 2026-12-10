@@ -9,7 +9,11 @@
 "use strict";
 var TW = 64, TH = 32, N = 176, MERKEZ = 88, OFF = 52, PAY = 48, K0 = -48, K1 = 176 + 48, MAX_KAR = 40, KAR_Y = 78;   // v47: harita 72→176 (eski koordinatlar +52 kayar)
 var OX = N * TW / 2 + 40, OY = 60, SIS = "#eef4f8";
-var dunya = null;
+var dunya = null, AKTIF = (function(){ try{ return localStorage.getItem("dolphsleep.aktifDunya") || "ana"; }catch(e){ return "ana"; } })(), DSEED = 0, DUNYALAR = null;
+function belgeAd(b){ return AKTIF === "ana" ? b : b + "_" + AKTIF; }
+function dunyaAyarla(){   // büyük dünya 176, özel dünyalar 80 kare (yaklaşık 5 kat küçük)
+  var ana = AKTIF === "ana"; N = ana ? 176 : 80; MERKEZ = N / 2; K0 = -PAY; K1 = N + PAY; TABAN = null; DSEED = ana ? 0 : (function(s){ var h = 0; for(var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) % 997 + 1; })(AKTIF);
+}
 
 /* ---------- yardımcılar ---------- */
 function rng(s){ return function(){ s |= 0; s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -64,6 +68,7 @@ var KATALOG = {
   lunapark:{ ad:"Lunapark", e:"🎡", w:5, h:5, bas:12, bit:23, gez:true, duz:true },
   kaykay:{ ad:"Kaykay pisti", e:"🛹", w:4, h:3, bas:15, bit:21, gez:true, duz:true },
   hobi:{ ad:"Hobi bahçesi", e:"🥕", w:4, h:3, bas:8, bit:18, gez:true, duz:true },
+  kapi:{ ad:"Dünya kapısı", e:"🌀", w:1, h:1 },
   otobus:{ ad:"Otobüs durağı", e:"🚌", w:1, h:1, bilgi:true },
   metro:{ ad:"Metro durağı", e:"🚇", w:2, h:1, bilgi:true },
   golet:{ ad:"Küçük gölet", e:"🦆", w:3, h:2, yuva:["ordek"] },
@@ -76,7 +81,7 @@ var KATALOG = {
 function okulMu(b){ return !!b && !!b.okul; }
 function evMi(b){ return !!b && (b.tur === "ev" || b.tur === "villa" || b.tur === "apartman"); }
 var KAT_SIRA_YUVA = ["kulube", "kediEvi", "kafes", "kumes", "ahir", "golet"];
-var KAT_SIRA_YENI = ["donerci", "kebapci", "pizzaci", "waffle", "susici", "corbaci", "caybahcesi", "manav", "cicekci", "petshop", "kuafor", "berber", "karakol", "kutuphane", "kampus", "avm", "lunapark", "kaykay", "hobi", "otobus", "metro"];
+var KAT_SIRA_YENI = ["kapi", "donerci", "kebapci", "pizzaci", "waffle", "susici", "corbaci", "caybahcesi", "manav", "cicekci", "petshop", "kuafor", "berber", "karakol", "kutuphane", "kampus", "avm", "lunapark", "kaykay", "hobi", "otobus", "metro"];
 var KAT_SIRA = ["ev", "villa", "apartman", "market", "kafe", "kokorec", "gym", "banka", "lise", "universite", "hastane", "fabrika", "tarla", "pist", "futbol", "basket"];
 var ILK_BINALAR = [
   { k:"e0", tur:"ev", x:35, y:35, kat:2, renk:0 }, { k:"kafe", tur:"kafe", x:41, y:31, kat:1, renk:1 },
@@ -89,7 +94,7 @@ var ILK_BINALAR = [
 var RENKLER = [ ["#efe2c9", "#d9c7a6", "#b5523b", "#8f3d2b"], ["#f4e3c3", "#e2cfa8", "#e05a4f", "#b8433a"], ["#dfeaf2", "#c6d6e2", "#4f7fb8", "#3c6494"],
   ["#f6e7d0", "#e5d1b4", "#5f9b6a", "#477a51"], ["#f3dfe2", "#e2c6ca", "#a45d8a", "#834670"], ["#efe9da", "#dbd2bd", "#6b6f80", "#525665"] ];
 function binaHazirla(r){
-  var k = KATALOG[r.tur] || KATALOG.ev, b = { k:r.k, tur:r.tur, x:r.x, y:r.y, renk:r.renk || 0, kat:r.kat || 1, w:k.w, h:k.h, ad:k.ad, e:k.e, bas:k.bas, bit:k.bit, gez:!!k.gez, duz:!!k.duz, okul:!!k.okul, yuva:k.yuva || null, bilgi:!!k.bilgi };
+  var k = KATALOG[r.tur] || KATALOG.ev, b = { hedef:r.hedef || null, k:r.k, tur:r.tur, x:r.x, y:r.y, renk:r.renk || 0, kat:r.kat || 1, w:k.w, h:k.h, ad:k.ad, e:k.e, bas:k.bas, bit:k.bit, gez:!!k.gez, duz:!!k.duz, okul:!!k.okul, yuva:k.yuva || null, bilgi:!!k.bilgi };
   b.kapi = k.yanKapi ? [b.x + b.w + .5, b.y + 1.5] : [b.x + 1.5, b.y + b.h + .5];
   return b;
 }
@@ -103,11 +108,11 @@ function gurultu(x, y, s, t){   // yumuşak değer gürültüsü (orman lekeleri
 var TABAN = null;
 function zeminKur(){   // çim + sabit göller (yollar/binalar hariç); bir kez hesaplanır
   if(!TABAN){
-    var r0 = rng(4545), t = new Uint8Array(N * N), v = new Float32Array(N * N);   // t: 0 çim, 1 kum, 2 su
+    var r0 = rng(4545 + DSEED), t = new Uint8Array(N * N), v = new Float32Array(N * N);   // t: 0 çim, 1 kum, 2 su
     for(var i = 0; i < N * N; i++) v[i] = r0();
     function gol(cx, cy, rx, ry){ for(var y = Math.max(0, Math.floor(cy - ry * 1.3)); y <= Math.min(N - 1, Math.ceil(cy + ry * 1.3)); y++) for(var x = Math.max(0, Math.floor(cx - rx * 1.3)); x <= Math.min(N - 1, Math.ceil(cx + rx * 1.3)); x++){ var d = ((x - cx) * (x - cx)) / (rx * rx) + ((y - cy) * (y - cy)) / (ry * ry); if(d < 1) t[y * N + x] = 2; else if(d < 1.5 && !t[y * N + x]) t[y * N + x] = 1; } }
-    [[40, 36.5, 2.4, 1.6], [28, 51, 3.4, 2.4], [53, 20, 2.8, 3.6], [57, 53, 4, 3], [17, 22, 3, 2.5], [23, 36.5, 1.6, 1.3]].forEach(function(g){ gol(g[0] + OFF, g[1] + OFF, g[2], g[3]); });
-    for(var k = 0; k < 34; k++){ var cx = 8 + hash(k, 1, 11) * (N - 16), cy = 8 + hash(k, 2, 11) * (N - 16); if(uzak(cx, cy) < 26 || cy > N - 30) continue; gol(cx, cy, 2 + hash(k, 3, 11) * 5, 1.6 + hash(k, 4, 11) * 4); }
+    if(!DSEED) [[40, 36.5, 2.4, 1.6], [28, 51, 3.4, 2.4], [53, 20, 2.8, 3.6], [57, 53, 4, 3], [17, 22, 3, 2.5], [23, 36.5, 1.6, 1.3]].forEach(function(g){ gol(g[0] + OFF, g[1] + OFF, g[2], g[3]); });
+    for(var k = 0; k < 34; k++){ var cx = 8 + hash(k, 1, 11 + DSEED) * (N - 16), cy = 8 + hash(k, 2, 11 + DSEED) * (N - 16); if(uzak(cx, cy) < (DSEED ? 14 : 26) || cy > N - 30) continue; gol(cx, cy, 2 + hash(k, 3, 11 + DSEED) * 5, 1.6 + hash(k, 4, 11 + DSEED) * 4); }
     for(var dy = N - 26; dy < N; dy++) for(var dx = 0; dx < N; dx++){   // güney kıyısı: kumsal + deniz
       var kiyi = N - 15 + (gurultu(dx, 0, 9, 5) - .5) * 6; if(dy >= kiyi) t[dy * N + dx] = 3; else if(dy >= kiyi - 3) t[dy * N + dx] = 1; }
     TABAN = { t:t, v:v };
@@ -117,14 +122,16 @@ function zeminKur(){   // çim + sabit göller (yollar/binalar hariç); bir kez 
   return { z:z, r:rng(777) };
 }
 /* ilk açılışta hazır şehir (kaydedilene kadar) */
+var KUCUK_KASABA = [["e0", "ev", -5, -5, 0, 2], ["e1", "ev", 2, -6, 2, 1], ["e2", "ev", -6, 2, 3, 1], ["e3", "ev", 3, 2, 4, 2], ["kafe", "kafe", -1, 6, 1, 1], ["mk", "market", 6, -2, 0, 1]];
 function ilkSehir(){
-  var zr = zeminKur(), z = zr.z, r = zr.r, l = ILK_BINALAR.map(binaHazirla), yollar = {};
+  var liste = AKTIF === "ana" ? ILK_BINALAR : KUCUK_KASABA.map(function(q){ return { k:q[0], tur:q[1], x:MERKEZ + q[2], y:MERKEZ + q[3], renk:q[4], kat:q[5] }; });
+  var zr = zeminKur(), z = zr.z, r = zr.r, l = liste.map(binaHazirla), yollar = {};
   l.forEach(function(b){ for(var y = b.y - 1; y < b.y + b.h + 1; y++) for(var x = b.x - 1; x < b.x + b.w + 1; x++) if(z[y][x].t !== "cim") z[y][x].t = "cim"; });
   l.forEach(function(b){ for(var y = b.y; y < b.y + b.h; y++) for(var x = b.x; x < b.x + b.w; x++) z[y][x].bina = 1; });
   function yol(x0, y0, x1, y1){ var x = x0, y = y0, g = 0; while((x !== x1 || y !== y1) && g++ < 400){ if(z[y][x].t === "cim" && !z[y][x].bina) yollar[x + "," + y] = 1; if(x !== x1 && (y === y1 || r() < .5)) x += x1 > x ? 1 : -1; else y += y1 > y ? 1 : -1; } yollar[x + "," + y] = 1; }
   l.forEach(function(b, i){ if(b.k !== "e0") yol(Math.floor(b.kapi[0]), Math.floor(b.kapi[1]), MERKEZ, MERKEZ + 1); });
   yol(MERKEZ, MERKEZ + 1, MERKEZ, MERKEZ + 4);
-  return { v:2, binalar:ILK_BINALAR.map(function(b){ return Object.assign({}, b); }), yollar:Object.keys(yollar), agac:{} };
+  return { v:2, binalar:liste.map(function(b){ return Object.assign({}, b); }), yollar:Object.keys(yollar), agac:{} };
 }
 function haritaKur(sehir){
   var zr = zeminKur(), z = zr.z, nesne = [], binalar = sehir.binalar.map(binaHazirla), sahalar = [], lambalar = [];
@@ -141,6 +148,7 @@ function haritaKur(sehir){
     else if(b.duz){ for(var sy = b.y; sy < b.y + b.h; sy++) for(var sx = b.x; sx < b.x + b.w; sx++){ z[sy][sx].dolu = null; z[sy][sx].saha = b; } sahalar.push(b); sporNesne(b, nesne); }
     else if(b.tur === "kokorec" || b.tur === "fabrika"){ nesne.push({ tur:b.tur + "Arka", x:b.x + .01, y:b.y + .01, b:b }); nesne.push({ tur:b.tur, x:b.x + b.w - .02, y:b.y + b.h - .02, b:b }); }
     else if(b.tur === "golet"){ for(var gy = b.y; gy < b.y + b.h; gy++) for(var gx = b.x; gx < b.x + b.w; gx++){ z[gy][gx].t = "su"; z[gy][gx].dolu = null; z[gy][gx].golet = b; } [[b.x - .1, b.y + .3], [b.x + b.w + .05, b.y + b.h - .4], [b.x + .4, b.y + b.h + .05]].forEach(function(q){ nesne.push({ tur:"saz", x:q[0], y:q[1] }); }); nesne.push({ tur:"nilufer", x:b.x + 1, y:b.y + .9 }); }
+    else if(b.tur === "kapi") nesne.push({ tur:"kapiK", x:b.x + .98, y:b.y + .98, b:b });
     else if(b.bilgi) nesne.push({ tur:"durak", x:b.x + b.w - .02, y:b.y + b.h - .02, b:b });
     else if(b.tur === "kampus") nesne.push({ tur:"kampus", x:b.x + b.w - .02, y:b.y + b.h - .02, b:b });
     else if(b.yuva) nesne.push({ tur:"yuva", x:b.x + b.w - .02, y:b.y + b.h - .02, b:b });
@@ -267,19 +275,40 @@ function karakterYukle(){
     return Promise.all(q.docs.map(function(d){ var v = d.data() || {};
       var oku = v.enc ? (KRIPTO.key ? coz(KRIPTO.key, v.enc).catch(function(){ return null; }) : Promise.resolve(null)) : Promise.resolve(v.acik ? JSON.parse(v.acik) : null);
       return oku.then(function(o){ if(!o) return null;
-        if(d.id === "_hayvanlar"){ if(dunya) dunya.hayvanVeri = o.liste || []; return null; }
-        if(d.id === "_durum"){ if(dunya) dunya.uzakKonum = o.k || {}; return null; }
+        if(d.id === "_dunyalar"){ DUNYALAR = o.liste || []; return null; }
+        if(d.id === "_wk_" + AKTIF){ if(dunya) dunya.wk = o.k || {}; return null; }
+        if(d.id === belgeAd("_hayvanlar")){ if(dunya) dunya.hayvanVeri = o.liste || []; return null; }
+        if(d.id === belgeAd("_durum")){ if(dunya) dunya.uzakKonum = o.k || {}; return null; }
         if(d.id === "_turler"){ if(dunya) dunya.turler = o.liste || []; return null; }
-        if(d.id === "_sehir"){ if(dunya && o.binalar){ if(!o.v){ sehirGoc(o); dunya.sehir = o; haritaYenile(); sehirKaydet(); } else { dunya.sehir = o; haritaYenile(); } } return null; }
+        if(d.id.charAt(0) === "_" && d.id !== belgeAd("_sehir")) return null;   // başka dünyanın belgeleri
+        if(d.id === belgeAd("_sehir")){ if(dunya && o.binalar){ if(!o.v && AKTIF === "ana"){ sehirGoc(o); dunya.sehir = o; haritaYenile(); sehirKaydet(); } else { dunya.sehir = o; haritaYenile(); } } return null; }
         o.id = d.id; return o; });
     }));
   }).then(function(l){ return l.filter(Boolean).sort(function(a, b){ return (a.t || 0) - (b.t || 0); }); });
 }
-var KAYIT_ALAN = ["id", "t", "ad", "yakinlik", "yer", "tanit", "sev", "dikkat", "icecek", "yemek", "etiket", "img", "anilar", "iliski", "ev", "is", "okul", "hv"];
+var KAYIT_ALAN = ["id", "t", "ad", "yakinlik", "yer", "tanit", "sev", "dikkat", "icecek", "yemek", "etiket", "img", "anilar", "iliski", "ev", "is", "okul", "hv", "uzakta"];
+var DALAN = ["ev", "is", "okul", "rotalar"];
+function rotaTemiz(l){ return (l || []).map(function(z){ var q = { tip:z.tip, n:z.n }; if(z.bas != null){ q.bas = z.bas; q.bit = z.bit; } return q; }); }
 function karakterKaydet(o){
   var v = {}; KAYIT_ALAN.forEach(function(k){ if(o[k] !== undefined) v[k] = o[k]; });
-  v.rotalar = (o.rotalar || []).map(function(z){ var q = { tip:z.tip, n:z.n }; if(z.bas != null){ q.bas = z.bas; q.bit = z.bit; } return q; });
+  v.rotalar = rotaTemiz(o.rotalar);
+  if(AKTIF !== "ana" && o._ana){   // özel dünyada: ev/iş/okul/rota bu dünyaya ait; karakterin büyük dünya bilgisi korunur
+    DALAN.forEach(function(k){ if(o._ana[k] !== undefined) v[k] = o._ana[k]; else delete v[k]; }); wkKaydet(); }
   return belgeYaz(o.id, v);
+}
+var wkZ = null;
+function wkKaydet(){ clearTimeout(wkZ); wkZ = setTimeout(function(){ if(!dunya || AKTIF === "ana") return; var k = {}; dunya.kar.forEach(function(o){ var q = {}; ["ev", "is", "okul"].forEach(function(a){ if(o[a] !== undefined) q[a] = o[a]; }); q.rotalar = rotaTemiz(o.rotalar); k[o.id] = q; }); belgeYaz("_wk_" + AKTIF, { k:k }).catch(function(){}); }, 600); }
+function dunyalarKaydet(){ return belgeYaz("_dunyalar", { liste:DUNYALAR || [] }); }
+function dunyaBul(id){ return (DUNYALAR || []).filter(function(w){ return w.id === id; })[0] || null; }
+function dunyaAdi(id){ if(id === "ana") return "🌍 Büyük dünya"; var w = dunyaBul(id); return w ? (w.tip === "kisi" ? "🏡 " : "👥 ") + w.ad : "Dünya"; }
+/* aktif dünyada kimler var + o dünyaya özel ev/iş/rota */
+function dunyaKarakterleri(l){
+  if(AKTIF === "ana") return l.filter(function(o){ return !o.uzakta || o.uzakta === "ana"; });
+  var w = dunyaBul(AKTIF); if(!w) return [];
+  var uy = w.uyeler || [];
+  return l.filter(function(o){ return uy.indexOf(o.id) >= 0; }).map(function(o){
+    o._ana = {}; DALAN.forEach(function(k){ if(o[k] !== undefined) o._ana[k] = o[k]; delete o[k]; });
+    var q = (dunya.wk || {})[o.id] || {}; ["ev", "is", "okul"].forEach(function(k){ if(q[k] !== undefined) o[k] = q[k]; }); o.rotalar = q.rotalar || []; return o; });
 }
 function belgeYaz(id, v){
   var p = sifreliMi() ? sifrele(KRIPTO.key, v).then(function(e){ return { t:Date.now(), enc:e }; }) : Promise.resolve({ t:Date.now(), acik:JSON.stringify(v) });
@@ -287,19 +316,19 @@ function belgeYaz(id, v){
 }
 function turlerKaydet(){ return belgeYaz("_turler", { liste:dunya.turler || [] }); }
 function karakterSil(id){ return FBS.F.deleteDoc(altRef("dunya", id)); }
-function konumAl(id){ try{ var y = JSON.parse(localStorage.getItem("dolphsleep.dk3." + id)); if(y) return y; var e = JSON.parse(localStorage.getItem("dolphsleep.dk2." + id)); return e ? { x:e.x + OFF, y:e.y + OFF } : null; }catch(e){ return null; } }
+function konumAl(id){ try{ var y = JSON.parse(localStorage.getItem("dolphsleep.dk3." + (AKTIF === "ana" ? "" : AKTIF + ".") + id)); if(y) return y; var e = JSON.parse(localStorage.getItem("dolphsleep.dk2." + id)); return e ? { x:e.x + OFF, y:e.y + OFF } : null; }catch(e){ return null; } }
 var durumZ = null, CIHAZ = (function(){ try{ var c = localStorage.getItem("dolphsleep.cihaz"); if(!c){ c = Math.random().toString(36).slice(2, 10); localStorage.setItem("dolphsleep.cihaz", c); } return c; }catch(e){ return "c" + Math.random(); } })();
 function anaCihazMi(){ return !dunya.uzakAktif || (dunya.sonDok || 0) >= dunya.uzakAktif; }
 function durumKaydet(hemen){   // tüm karakterlerin yeri hesaba; sadece şu an kullanılan cihaz yazar
   if(!dunya || !dunya.kar.length) return; clearTimeout(durumZ);
   function yaz(){ if(!dunya || !anaCihazMi()) return; var k = {}; dunya.kar.forEach(function(o){ if(o.gorev && (o.icerde || o.mekanda)) return; k[o.id] = [Math.round(o.x * 100) / 100, Math.round(o.y * 100) / 100]; });
-    var js = JSON.stringify(k); if(js === dunya.sonDurum) return; dunya.sonDurum = js; belgeYaz("_durum", { t:Date.now(), k:k, cihaz:CIHAZ, aktif:dunya.sonDok || 0 }).catch(function(){}); }
+    var js = JSON.stringify(k); if(js === dunya.sonDurum) return; dunya.sonDurum = js; belgeYaz(belgeAd("_durum"), { t:Date.now(), k:k, cihaz:CIHAZ, aktif:dunya.sonDok || 0 }).catch(function(){}); }
   if(hemen) yaz(); else durumZ = setTimeout(yaz, 4000);
 }
 /* başka cihazdan gelen konumlar: canlı dinle, karakterleri oraya yürüt / taşı */
 function durumDinle(){
   if(!FBS || !FBS.F || !FBS.F.onSnapshot || dunya.dinle) return;
-  try{ dunya.dinle = FBS.F.onSnapshot(altRef("dunya", "_durum"), function(sn){
+  try{ dunya.dinle = FBS.F.onSnapshot(altRef("dunya", belgeAd("_durum")), function(sn){
     if(!dunya) return; var v = sn && sn.data && sn.data(); if(!v) return;
     var oku = v.enc ? (KRIPTO.key ? coz(KRIPTO.key, v.enc) : Promise.reject()) : Promise.resolve(v.acik ? JSON.parse(v.acik) : null);
     oku.then(function(o){ if(!dunya || !o || o.cihaz === CIHAZ) return; dunya.uzakAktif = Math.max(dunya.uzakAktif || 0, o.aktif || 0);
@@ -310,7 +339,7 @@ function durumDinle(){
         c.bek = 4; c.ys = null; c.yhs = null; c.gecis = null; }); }).catch(function(){});
   }, function(){}); }catch(e){}
 }
-function konumYaz(k){ durumKaydet(false); try{ localStorage.setItem("dolphsleep.dk3." + k.id, JSON.stringify({ x:k.x, y:k.y })); }catch(e){} }
+function konumYaz(k){ durumKaydet(false); try{ localStorage.setItem("dolphsleep.dk3." + (AKTIF === "ana" ? "" : AKTIF + ".") + k.id, JSON.stringify({ x:k.x, y:k.y })); }catch(e){} }
 
 /* ---------- resim: arka plan silme ---------- */
 function fark(p, i, r, g, b){ return Math.abs(p[i] - r) + Math.abs(p[i + 1] - g) + Math.abs(p[i + 2] - b); }
@@ -440,6 +469,7 @@ function css(){
     ".dwTut{display:flex;justify-content:center;padding:2px 0 10px;margin:-6px 0 0;cursor:grab;touch-action:none}.dwTut span{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.35)}" +
     ".dwKart.kucuk{max-height:none;overflow:hidden}.dwKart.kucuk>*:not(.dwTut):not(.dwBas){display:none}.dwKart.kucuk .dwBas{margin-bottom:0}" +
     ".dwInsaP.kucuk>*:not(.dwTut):not(.dwSekme){display:none}" +
+    ".dwDAd{position:absolute;left:16px;top:calc(env(safe-area-inset-top) + 66px);font-size:12px;font-weight:700;color:#fff;background:rgba(20,26,60,.55);padding:5px 10px;border-radius:99px;pointer-events:none;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
     "#bulutGecis{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden}#bulutGecis .bg{position:absolute;top:-10%;bottom:-10%;width:62%;transition:transform .45s cubic-bezier(.6,0,.3,1)}" +
     "#bulutGecis .sol{left:0;transform:translateX(-105%)}#bulutGecis .sag{right:0;transform:translateX(105%)}#bulutGecis.kapali .sol,#bulutGecis.kapali .sag{transform:none}";
   document.head.appendChild(s);
@@ -467,22 +497,25 @@ function ac(){
     toast("Önce giriş yap"); return; }
   if(kilitli() && !KRIPTO.key){ toast("Önce rüya şifrenle kilidi aç"); return; }
   css(); spriteHazirla();
-  bulutGecis(function(){
+  bulutGecis(acIcerik);
+}
+function acIcerik(){
+    dunyaAyarla();
     var el = document.createElement("div"); el.id = "dunya";
-    el.innerHTML = '<canvas id="dwTuval"></canvas><div class="dwUst"><button class="dwEv" id="dwGeri" aria-label="Ana ekrana dön">' + window.evIkonSvg() + '</button><div style="display:flex;gap:8px"><button class="dwBtn" id="dwInsa">🛠 Şehri düzenle</button><button class="dwBtn" id="dwEkle">＋ Ekle</button></div></div><div id="dwKartYer"></div>';
+    el.innerHTML = '<canvas id="dwTuval"></canvas><div class="dwUst"><button class="dwEv" id="dwGeri" aria-label="Ana ekrana dön">' + window.evIkonSvg() + '</button><div style="display:flex;gap:8px"><button class="dwBtn" id="dwDunyalar" aria-label="Dünyalar">🌍</button><button class="dwBtn" id="dwInsa">🛠 Şehri düzenle</button><button class="dwBtn" id="dwEkle">＋ Ekle</button></div></div><div id="dwKartYer"></div>';
     document.body.appendChild(el);
     var sehir = ilkSehir(), h = haritaKur(sehir), ac2 = acikYaricap(), m = izo(MERKEZ, MERKEZ);
     dunya = { el:el, h:h, sehir:sehir, r:ac2.r, gece:ac2.n, sis:sisHazirla(ac2.r), kam:{ x:m.x, y:m.y + 40, z:1 }, kar:[], tut:null, pt:{}, son:performance.now(), raf:0 };
     document.getElementById("dwGeri").onclick = kapat;
     document.getElementById("dwInsa").onclick = function(){ dunya.insa ? insaBitir() : insaBasla(); };
+    document.getElementById("dwDunyalar").onclick = function(){ dunyaMenu(); };
     document.getElementById("dwEkle").onclick = function(){ ekleSecici(); };
     olaylar(); boyut(); window.addEventListener("resize", boyut);
     dunya.raf = requestAnimationFrame(cizDongu);
-    geriKur();
+    if(!(history.state && history.state.dw)) geriKur(); else geriKur.bagla && geriKur.bagla();
     dunya.durumI = setInterval(function(){ if(!document.hidden) durumKaydet(true); }, 8000);
     if(!ac.gizBag){ ac.gizBag = true; document.addEventListener("visibilitychange", function(){ if(document.hidden && dunya) durumKaydet(true); }); }
-    karakterYukle().then(function(l){ if(!dunya) return; l.forEach(karakterEkle); (dunya.hayvanVeri || []).forEach(hayvanEkle); yabaniKur(); durumDinle(); l.forEach(function(o){ if(o._goc){ delete o._goc; karakterKaydet(o).catch(function(){}); } }); }).catch(function(e){ toast("Karakterler yüklenemedi"); console.warn(e); });
-  });
+    karakterYukle().then(function(l){ if(!dunya) return; if(AKTIF !== "ana" && !dunyaBul(AKTIF)){ AKTIF = "ana"; try{ localStorage.setItem("dolphsleep.aktifDunya", "ana"); }catch(e){} bulutGecis(function(){ sok(); acIcerik(); }); return; } l = dunyaKarakterleri(l); l.forEach(karakterEkle); dunyaBaslik(); (dunya.hayvanVeri || []).forEach(hayvanEkle); yabaniKur(); durumDinle(); l.forEach(function(o){ if(o._goc){ delete o._goc; karakterKaydet(o).catch(function(){}); } }); }).catch(function(e){ toast("Karakterler yüklenemedi"); console.warn(e); });
 }
 /* telefonun geri tuşu: önce açık kartı / modu kapatır, en son dünyadan çıkar */
 var GERI_BAG = false;
@@ -505,9 +538,19 @@ function kapat(){
   if(history.state && history.state.dw){ geriKur.kapaniyor = true; history.back(); return; }
   gercekKapat();
 }
+function sok(){   // dünyayı kapat (geçiş efekti olmadan)
+  if(!dunya) return; if(dunya.dinle){ try{ dunya.dinle(); }catch(e){} dunya.dinle = null; } clearInterval(dunya.durumI);
+  cancelAnimationFrame(dunya.raf); window.removeEventListener("resize", boyut); dunya.el.remove(); dunya = null;
+}
 function gercekKapat(){
-  if(!dunya) return; if(dunya.dinle){ try{ dunya.dinle(); }catch(e){} dunya.dinle = null; } durumKaydet(true); clearInterval(dunya.durumI);
-  bulutGecis(function(){ cancelAnimationFrame(dunya.raf); window.removeEventListener("resize", boyut); dunya.el.remove(); dunya = null; });
+  if(!dunya) return; durumKaydet(true); wkKaydetHemen();
+  bulutGecis(sok);
+}
+function wkKaydetHemen(){ if(wkZ){ clearTimeout(wkZ); wkZ = null; if(dunya && AKTIF !== "ana"){ var k = {}; dunya.kar.forEach(function(o){ var q = {}; ["ev", "is", "okul"].forEach(function(a){ if(o[a] !== undefined) q[a] = o[a]; }); q.rotalar = rotaTemiz(o.rotalar); k[o.id] = q; }); belgeYaz("_wk_" + AKTIF, { k:k }).catch(function(){}); } } }
+function dunyaGec(id){
+  if(!dunya || id === AKTIF) return; durumKaydet(true); wkKaydetHemen(); kartKapat(); if(dunya.insa) insaBitir();
+  AKTIF = id; try{ localStorage.setItem("dolphsleep.aktifDunya", id); }catch(e){}
+  bulutGecis(function(){ sok(); acIcerik(); toast(dunyaAdi(id)); });
 }
 function boyut(){ if(!dunya) return; var c = document.getElementById("dwTuval"), d = Math.min(2, window.devicePixelRatio || 1); c.width = innerWidth * d; c.height = innerHeight * d; dunya.dpr = d; }
 
@@ -548,13 +591,17 @@ function yay(o, hedef, dt){   // sarkaç yayı: sakin, ters dönmez
   var ivme = -55 * (o.aci - hedef) - 9 * o.av; o.av += ivme * dt; o.aci += o.av * dt; o.aci = sinir(o.aci, -.38, .38);
 }
 function karakterGuncelle(o, dt){
+  if(gonderGuncelle(o, dt)) return;
   var tu = dunya.tut;
   if(tu && tu.k === o){ tu.hiz *= Math.pow(.02, dt); yay(o, sinir(-tu.hiz * .0007, -.3, .3), dt); return; }
   yay(o, 0, dt);
   if(o.yuk > 0 || o.vy){ o.vy += 1400 * dt; o.yuk -= o.vy * dt; if(o.yuk <= 0){ o.yuk = 0; if(o.vy > 260){ o.vy = -o.vy * .3; } else { o.vy = 0; } } }
+  if(emirGuncelle(o, dt)) return;
+  if(o.beraber && o.beraber.zorla && beraberGuncelle(o, dt)) return;
   if(gorevGuncelle(o, dt)) return;
   if(uyuyorMu(o)){ if(!o.tepki || o.tepki.e !== "💤") tepki(o, "💤", 1e9); o.yuruyor = false; return; }
   if(o.tepki && o.tepki.e === "💤") o.tepki = null;
+  if(o.beraber && beraberGuncelle(o, dt)) return;
   if(rotaYonet(o, dt)) return;
   if(o.rota && o.rota.tip === "yol"){ yolGuncelle(o, dt); return; }
   var dx = o.hx - o.x, dy = o.hy - o.y, d = Math.sqrt(dx * dx + dy * dy);
@@ -790,6 +837,9 @@ function hedefSec(o){
   var r = o.rota;
   if(r && r.tip === "alan" && !icinde(o.x, o.y, r.n)){ o.donus = true; return alanRastgele(r.n); }
   var il = iliskiler(o), kus = il.filter(function(z){ return z.t.dav === "uzak"; });
+  for(var i0 = 0; i0 < il.length; i0++){ var z0 = il[i0];
+    if(z0.t.k === "sevgili" && Math.random() < .35){ var rr = Math.random(); if(beraberBasla(o, z0.b, rr < .55 ? "yuru" : rr < .85 ? "otur" : "sohbet", 40000 + Math.random() * 30000)) return { x:o.x, y:o.y }; }
+    if((z0.t.k === "enyakin" || z0.t.k === "arkadas") && Math.random() < .12){ if(beraberBasla(o, z0.b, Math.random() < .7 ? "sohbet" : "yuru", 25000 + Math.random() * 20000)) return { x:o.x, y:o.y }; } }
   for(var i = 0; i < il.length; i++){ var z = il[i], p = z.t.p != null ? z.t.p : (DAV[z.t.dav] || {}).p || 0;
     if(z.t.dav !== "uzak" && Math.random() < p && !uyuyorMu(z.b)) return rotaUygun(o, z.b.x + (Math.random() - .5) * 1.4, z.b.y + (Math.random() - .5) * 1.4, .9); }
   var en = null;
@@ -836,6 +886,7 @@ function karsilasma(){
       }
       if(d < 1.2 && now - (o._k[b.id] || 0) > 12000 && !uyuyorMu(o)){
         o._k[b.id] = now; b._k = b._k || {}; b._k[o.id] = now;
+        if((z.t.k === "sevgili" || z.t.k === "enyakin" || z.t.k === "aile") && !o.beraber && !b.beraber && Math.random() < .6 && beraberBasla(o, b, "saril", 3500)) return;
         tepki(o, z.t.sel || z.t.e, 1800); setTimeout(function(){ if(dunya) tepki(b, z.t.sel || z.t.e, 1600); }, 350);
       }
     });
@@ -863,7 +914,8 @@ function karakterCiz(x, o, t, zorla){
     var ez = 1 + Math.sin(t * 2.2 + o.faz) * .018;          // nefes
     if(yuru) ez = 1 + (Math.abs(Math.sin(adim)) - .5) * .05;  // adımda hafif esneme
     if(o.vy && o.yuk < 3) ez = .9;                            // yere değince basılma
-    var sal = yuru ? Math.sin(adim) * .07 : 0;
+    var sal = yuru ? Math.sin(adim) * .07 : o.sarilma ? o.yon * .16 : 0;
+    if(o.oturuyor){ ez *= .86; }
     x.translate(p.x, zy - o.yuk - bob); x.rotate(o.aci + sal); x.scale(o.yon * (2 - ez), ez);
     if(im.complete && im.naturalWidth) x.drawImage(im, -w / 2, -h, w, h);
   }
@@ -1251,7 +1303,7 @@ function sehirGoc(o){   // v47 öncesi küçük harita → büyük harita ortas�
   var a = {}; Object.keys(o.agac || {}).forEach(function(k){ var p = k.split(","); a[(+p[0] + OFF) + "," + (+p[1] + OFF)] = o.agac[k]; }); o.agac = a; o.v = 2;
 }
 var sehirZ = null;
-function sehirKaydet(){ clearTimeout(sehirZ); sehirZ = setTimeout(function(){ belgeYaz("_sehir", dunya.sehir).catch(function(){ toast("Şehir kaydedilemedi"); }); }, 700); }
+function sehirKaydet(){ clearTimeout(sehirZ); sehirZ = setTimeout(function(){ belgeYaz(belgeAd("_sehir"), dunya.sehir).catch(function(){ toast("Şehir kaydedilemedi"); }); }, 700); }
 function yerlesebilir(tur, x, y, haric){
   var k = KATALOG[tur]; if(!k) return false;
   for(var yy = y; yy < y + k.h; yy++) for(var xx = x; xx < x + k.w; xx++){
@@ -1399,6 +1451,7 @@ function hayaletCiz(x, t){
   else if(b.tur === "villa") villaCiz(x, b, t);
   else if(b.tur === "kampus") kampusCiz(x, b, t);
   else if(b.bilgi) durakCiz(x, b, t);
+  else if(b.tur === "kapi") kapiCiz(x, b, t);
   else if(b.tur === "golet"){ var pg = new Path2D(); for(var gy = b.y; gy < b.y + b.h; gy++) for(var gx = b.x; gx < b.x + b.w; gx++) karo(pg, izo(gx, gy)); x.fillStyle = "#5bb2d9"; x.fill(pg); }
   else if(b.yuva) yuvaCiz(x, b, t);
   else if(b.duz){ sahaCiz(x, b, t); var sn = []; sporNesne(b, sn); sn.forEach(function(n){ if(n.tur !== "lamba") sporDikCiz(x, n, t); }); }
@@ -1509,12 +1562,14 @@ function cizDongu(now){
     else if(n.tur === "yuva") yuvaCiz(x, n.b, t);
     else if(n.tur === "semsiye") semsiyeCiz(x, n, t);
     else if(n.tur === "durak") durakCiz(x, n.b, t);
+    else if(n.tur === "kapiK") kapiCiz(x, n.b, t);
     else if(n.tur === "kampus") kampusCiz(x, n.b, t);
     else if(n.tur === "saz"){ x.strokeStyle = "#4f8a3a"; x.lineWidth = 1.5; for(var sz = 0; sz < 5; sz++){ x.beginPath(); x.moveTo(p.x - 6 + sz * 3, zy); x.quadraticCurveTo(p.x - 6 + sz * 3 + Math.sin(t + sz) * 2, zy - 10, p.x - 7 + sz * 3.4, zy - 18 - (sz % 2) * 4); x.stroke(); } x.fillStyle = "#6b4a33"; x.fillRect(p.x - 2, zy - 20, 3, 6); }
     else if(n.tur === "nilufer"){ [[0, 0], [10, 4], [-8, 6]].forEach(function(q, i){ x.fillStyle = "#4fae5b"; x.beginPath(); x.ellipse(p.x + q[0], zy + q[1], 5, 2.5, 0, .3, 6.1); x.fill(); if(!i){ x.fillStyle = "#ff9ec2"; x.beginPath(); x.arc(p.x + q[0], zy + q[1] - 1.5, 2, 0, 7); x.fill(); } }); }
     else if(n.tur === "dolap" || n.tur === "atli" || n.tur === "rampa" || n.tur === "masa" || n.tur === "bostan") parkDikCiz(x, n, t);
     else if(n.tur === "tas"){ x.fillStyle = "#a7a39a"; x.beginPath(); x.ellipse(p.x, zy - 3, 7, 4.5, 0, 0, 7); x.fill(); x.fillStyle = "#c4c0b6"; x.beginPath(); x.ellipse(p.x - 2, zy - 5, 3, 2, 0, 0, 7); x.fill(); }
   });
+  elEleCiz(x);
   hedefCiz(x, t, true);
   seciliCiz(x, t, true);
   hayaletCiz(x, t);
@@ -1592,6 +1647,7 @@ function olaylar(){
     var tu = dunya.tut;
     if(tu && tu.id === e.pointerId){ birak(tu); dunya.tut = null; return; }
     var kisa = performance.now() - p.t0 < 300 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 8;
+    if(kisa && dunya.noktaSec){ var ns = dunya.noktaSec, wn = ekranDunya(e.clientX, e.clientY), gn = tersIzo(wn.x, wn.y); dunya.noktaSec = null; dunya.aday = null; ns(gn); return; }
     if(kisa && dunya.kam.z < .46){ var simdi = performance.now();
       if(dunya.sonDok && simdi - dunya.sonDok.t < 380 && Math.hypot(e.clientX - dunya.sonDok.x, e.clientY - dunya.sonDok.y) < 40){ var wz = ekranDunya(e.clientX, e.clientY); dunya.kamHedef = { x:wz.x, y:wz.y }; dunya.zoomHedef = 1; dunya.sonDok = null; dunya.aday = null; return; }
       dunya.sonDok = { t:simdi, x:e.clientX, y:e.clientY }; dunya.aday = null; return; }
@@ -1706,6 +1762,8 @@ function kartAc(o){
     '<div class="dwBag" id="dwBag">Rüya ve gün kayıtlarına bakılıyor…</div>' +
     '<div class="dwAni"><small>İlişkiler</small><div class="dwAniL" id="dwIlL">' + (iliskiler(o).length ? iliskiler(o).map(function(z){ return '<div style="border-left:3px solid ' + z.t.renk + '">' + z.t.e + '<span>' + esc(z.t.ad) + ' · <b>' + esc(z.b.ad || "İsimsiz") + '</b></span><button data-il="' + esc(z.b.id) + '" aria-label="Kaldır">✕</button></div>'; }).join("") : '<span class="dwBosluk" style="font-size:13px">Henüz ilişki yok</span>') + '</div>' +
     '<div id="dwIlF"></div><button class="dwIkinci" id="dwIlEkle" style="margin-top:2px">＋ İlişki ekle</button></div>' +
+    (o.emir ? '<div class="dwAni" style="border-color:rgba(255,214,102,.4)"><small>📋 Emir · ' + (o.emir.i + 1) + '/' + o.emir.l.length + '</small><p style="margin:4px 0 6px;font-size:14px">' + esc(adimYazi(o.emir.l[Math.min(o.emir.i, o.emir.l.length - 1)])) + '</p><button class="dwIkinci" id="dwEIptal" style="margin:0">✕ Emri iptal et</button></div>' : '') +
+    '<div class="dwAniB" style="margin:8px 0 2px"><button id="dwEmir">📋 Emir ver</button><button id="dwGonder">🌀 Başka dünyaya</button></div>' +
     '<div class="dwAni"><small>Ev ve iş</small><p style="margin:4px 0 0;font-size:14px;line-height:1.6">' + evIsYazi(o) + '</p><small>Atamak için haritada bir binaya dokun</small></div>' +
     '<div class="dwAni"><small>Alanlar ve yollar</small>' + rotaListe(o) + '<div id="dwRF"></div>' +
     ((o.rotalar || []).length < 6 ? '<div class="dwAniB"><button id="dwRAlan">＋ ⭕ Alan ekle</button><button id="dwRYol">＋ 〰️ Yol ekle</button></div>' : '<small>En fazla 6 alan/yol</small>') + '</div>' +
@@ -1727,6 +1785,9 @@ function kartAc(o){
       karakterKaydet(o).then(function(){ tepki(o, iyi ? "😊" : "😕", 2500); kartAc(o); }).catch(function(){ o.anilar.pop(); b.disabled = false; toast("Kaydedilemedi"); });
     };
   }
+  document.getElementById("dwGonder").onclick = function(){ gonderMenu(o); };
+  document.getElementById("dwEmir").onclick = function(){ emirFormu(o); };
+  var ei = document.getElementById("dwEIptal"); if(ei) ei.onclick = function(){ emirBitir(o, true); toast("Emir iptal edildi"); kartAc(o); };
   var ra = document.getElementById("dwRAlan"); if(ra) ra.onclick = function(){ rotaCizBasla(o, "alan"); };
   var ry = document.getElementById("dwRYol"); if(ry) ry.onclick = function(){ rotaCizBasla(o, "yol"); };
   [].forEach.call(document.querySelectorAll("#dwRL button[data-sil]"), function(b){ b.onclick = function(){
@@ -1790,6 +1851,7 @@ function yerKartAc(b){
   var y = document.getElementById("dwKartYer"); if(!y) return; dunya.secili = null;
   var fp = izo(b.x + b.w / 2, b.y + b.h / 2); dunya.kamHedef = { x:fp.x, y:fp.y - 60 + innerHeight * .27 / dunya.kam.z };
   if(b.yuva) return yuvaKartAc(b);
+  if(b.tur === "kapi") return kapiKartAc(b);
   if(b.bilgi){ var dk = Math.ceil((120 - (Date.now() / 1000) % 120) / 60 * 5); y.innerHTML = '<div class="dwKart" id="dwKart"><div class="dwBas"><div class="bos"><h3>' + b.e + ' ' + esc(b.ad) + '</h3><small>' + (b.tur === "otobus" ? "Sıradaki otobüs yaklaşık " + dk + " dk sonra 🚌" : "Metro her 4 dakikada bir 🚇") + '</small></div><button class="dwIk" id="dwKap" aria-label="Kapat">✕</button></div></div>'; requestAnimationFrame(function(){ var k = document.getElementById("dwKart"); if(k) k.classList.add("ac"); }); tutamakBagla(); document.getElementById("dwKap").onclick = kartKapat; return; }
   var ev = evMi(b), okul = okulMu(b), roller = ev ? [["ev", "Kimin evi? (birden çok seçebilirsin)"]] : okul ? [["okul", "🎓 Kim okuyor?"], ["is", "💼 Kim çalışıyor?"]] : [["is", "Kim çalışıyor?"]];
   var baslik = ev ? b.e + " " + evAdi(b) : b.e + " " + b.ad;
@@ -1923,13 +1985,220 @@ function duzenle(o){
     var b = this; b.disabled = true; b.textContent = "Kaydediliyor…";
     karakterKaydet(v).then(function(){
       var k;
-      if(yeni){ karakterEkle(v); k = v; tepki(v, "👋", 2200); }
+      if(yeni){ karakterEkle(v); k = v; tepki(v, "👋", 2200); if(AKTIF !== "ana"){ v._ana = {}; var w0 = dunyaBul(AKTIF); if(w0){ w0.uyeler = (w0.uyeler || []).concat([v.id]); dunyalarKaydet().catch(function(){}); } } }
       else { k = dunya.kar.filter(function(z){ return z.id === o.id; })[0]; if(k){ Object.keys(v).forEach(function(key){ k[key] = v[key]; }); var im = new Image(); im.src = v.img || VARSAYILAN; k._img = im; } }
       if(k) kartAc(k); else kartKapat();
     }).catch(function(e){ console.warn(e); b.disabled = false; b.textContent = "Kaydet"; toast("Kaydedilemedi"); });
   };
 }
 
+
+
+/* ===================== BERABER: el ele yürü, bankta otur, sarıl, sohbet (Paket 4) ===================== */
+var BER_EMOJI = { yuru:["💕", "😊", "🥰"], otur:["💕", "💗", "😌", "🥰"], saril:["🤗"], sohbet:["💬", "😂", "🤔", "😄", "👀"], top:["⚽", "🙌", "😆"], ye:["😋", "🍢", "🥙", "😋"] };
+function bosMu(o){ return o && !o.icerde && !o.kapida && !o.gonder && !(dunya.tut && dunya.tut.k === o) && !o.beraber && !o.emir; }
+function beraberBasla(a, b, tip, sure, zorla, nokta){
+  if(!a || !b || a === b || dunya.kar.indexOf(b) < 0) return false;
+  if(!zorla && (!bosMu(a) || !bosMu(b) || a.gorev || b.gorev || uyuyorMu(a) || uyuyorMu(b))) return false;
+  if(zorla){ [a, b].forEach(function(o){ if(o.icerde || o.kapida){ var yb = o.gorev && o.gorev.yer; if(yb){ o.x = yb.kapi[0]; o.y = yb.kapi[1]; } o.icerde = false; o.kapida = 0; } o.gorev = null; o.mekanda = false; o.yolum = null; if(o.tepki && o.tepki.e === "💤") o.tepki = null; }); }
+  var bit = performance.now() + sure, n = nokta || { x:(a.x + b.x) / 2, y:(a.y + b.y) / 2 }, bank = null;
+  if(tip === "otur"){ var en = 12; dunya.h.nesne.forEach(function(q){ if(q.tur !== "bank") return; var d = Math.hypot(q.x - n.x, q.y - n.y); if(d < en){ en = d; bank = q; } }); if(!bank) tip = "yuru"; }
+  if(bank) n = { x:bank.x, y:bank.y + .35 };
+  if(tip !== "yuru"){ var q0 = rastgeleYer(n.x, n.y, .1, n); n = bank ? n : q0; }
+  var ofs = tip === "otur" ? .28 : tip === "saril" ? .3 : tip === "top" ? 1.1 : .45;
+  a.beraber = { p:b, tip:tip, bit:bit, lider:true, n:{ x:n.x - ofs, y:n.y + ofs }, zorla:!!zorla };
+  b.beraber = { p:a, tip:tip, bit:bit, lider:false, n:{ x:n.x + ofs, y:n.y - ofs }, zorla:!!zorla };
+  [a, b].forEach(function(o){ o.hx = o.x; o.hy = o.y; o.ys = null; o.gecis = null; var d = Math.hypot(o.beraber.n.x - o.x, o.beraber.n.y - o.y); o._byol = tip === "yuru" && !o.beraber.lider ? null : d > 3 ? yolBul(o.x, o.y, o.beraber.n.x, o.beraber.n.y) : [[o.beraber.n.x, o.beraber.n.y]]; });
+  return true;
+}
+function beraberBitir(o){ var B = o.beraber; o.beraber = null; o.oturuyor = false; o.sarilma = 0; o._byol = null; o.hx = o.x; o.hy = o.y; o.bek = 1 + Math.random() * 2; if(B && B.p && B.p.beraber && B.p.beraber.p === o) beraberBitir(B.p); }
+function yuruYol(o, l, hiz, dt){ if(!l || !l.length) return true; var h = l[0], dx = h[0] - o.x, dy = h[1] - o.y, dd = Math.hypot(dx, dy), st = Math.min(hiz * dt, dd); if(dd > .001){ o.x += dx / dd * st; o.y += dy / dd * st; if(Math.abs(dx - dy) > .01) o.yon = (dx - dy) > 0 ? 1 : -1; } o.yuruyor = true; if(dd < .04) l.shift(); return !l.length; }
+function beraberGuncelle(o, dt){
+  var B = o.beraber, now = performance.now();
+  if(!B || now > B.bit || !B.p || dunya.kar.indexOf(B.p) < 0 || !B.p.beraber || (!B.zorla && (B.p.gorev || B.p.icerde))){ beraberBitir(o); return false; }
+  var p = B.p;
+  if(B.tip === "yuru"){
+    if(B.lider){
+      if(!o._byol || !o._byol.length){ var d0 = Math.hypot(p.x - o.x, p.y - o.y); if(d0 > 1.2){ o.yuruyor = false; return true; } var q = rotaUygun(o, o.x + (Math.random() - .5) * 6, o.y + (Math.random() - .5) * 6, 1); o._byol = [[q.x, q.y]]; }
+      yuruYol(o, o._byol, .55, dt); if(Math.random() < dt * .12) tepki(o, BER_EMOJI.yuru[Math.floor(Math.random() * 3)], 1300); return true; }
+    var hx = p.x + .4, hy = p.y - .4, dx = hx - o.x, dy = hy - o.y, d = Math.hypot(dx, dy);
+    if(d > .05){ var sp = Math.min((d > 1 ? 1.2 : .6) * dt, d); o.x += dx / d * sp; o.y += dy / d * sp; o.yuruyor = true; } else o.yuruyor = p.yuruyor;
+    o.yon = d > 1 ? ((dx - dy) > 0 ? 1 : -1) : p.yon; return true;
+  }
+  if(o._byol && o._byol.length){ yuruYol(o, o._byol, .9, dt); return true; }
+  o.yuruyor = false;
+  var ikisiDe = !p._byol || !p._byol.length;
+  o.yon = ((p.x - o.x) - (p.y - o.y)) > 0 ? 1 : -1;   // birbirine dön
+  if(!ikisiDe) return true;
+  if(B.tip === "otur"){ o.oturuyor = true; if(Math.random() < dt * .25) tepki(o, BER_EMOJI.otur[Math.floor(Math.random() * 4)], 1500); return true; }
+  if(B.tip === "saril"){ o.sarilma = 1; if(!o.tepki || o.tepki.e !== "🤗") tepki(o, "🤗", 1500); return true; }
+  var l = BER_EMOJI[B.tip] || ["🙂"]; if(B.lider ? Math.random() < dt * .5 : Math.random() < dt * .35) tepki(o, l[Math.floor(Math.random() * l.length)], 1300);
+  if(B.tip === "top" && Math.random() < dt * .6){ o.vy = -180; o.yuk = .01; }
+  return true;
+}
+function elEleCiz(x){   // yan yana yürüyen sevgililer: eller arasında pembe çizgi
+  dunya.kar.forEach(function(o){ var B = o.beraber; if(!B || !B.lider || B.tip !== "yuru") return; var p = B.p; if(Math.hypot(p.x - o.x, p.y - o.y) > .8) return;
+    var a = izo(o.x, o.y), b = izo(p.x, p.y); x.strokeStyle = "#ff7eb6"; x.lineWidth = 2.5; x.lineCap = "round"; x.beginPath(); x.moveTo(a.x + 8, a.y - 30 - (o.yuk || 0)); x.lineTo(b.x - 8, b.y - 30 - (p.yuk || 0)); x.stroke(); });
+}
+
+/* ===================== EMİR VER (Paket 4) ===================== */
+var BIRLIKTE = [["yuru", "🚶 Yan yana yürü"], ["otur", "🪑 Bankta otur"], ["saril", "🤗 Sarıl"], ["sohbet", "💬 Sohbet et"], ["top", "⚽ Top oyna"], ["ye", "😋 Bir şey ye"]];
+function adimYazi(s){
+  if(s.t === "git"){ var b = yerBul(s.yer); return "🏃 Git: " + (b ? (evMi(b) ? evAdi(b) : b.ad) : "?"); }
+  if(s.t === "nokta") return "📍 İşaretlediğin yere git";
+  if(s.t === "kal") return "⏳ " + s.dk + " dk orada kal";
+  if(s.t === "birlikte"){ var c = karBul(s.kim), n = BIRLIKTE.filter(function(q){ return q[0] === s.ne; })[0]; return "👥 " + (c ? c.ad || "İsimsiz" : "?") + " ile · " + (n ? n[1] : s.ne); }
+  return "?";
+}
+function emirBitir(o, iptal){ if(o.icerde && o.gorev && o.gorev.k === "emir"){ var b = o.gorev.yer; o.x = b.kapi[0]; o.y = b.kapi[1]; o.icerde = false; } if(o.gorev && o.gorev.k === "emir") o.gorev = null; o.emir = null; o._es = null; o._gk = 0; o.hx = o.x; o.hy = o.y; if(o.beraber && o.beraber.zorla) beraberBitir(o); if(!iptal) tepki(o, "✅", 1600); }
+function emirGuncelle(o, dt){
+  var E = o.emir; if(!E) return false;
+  var s = E.l[E.i]; if(!s){ emirBitir(o); return false; }
+  var now = performance.now();
+  function sonraki(){ o._es = null; E.i++; }
+  if(!o._es){ o._es = { bas:now };
+    if(o.icerde && o.gorev && o.gorev.k === "emir" && s.t !== "kal"){ var bb = o.gorev.yer; o.x = bb.kapi[0]; o.y = bb.kapi[1]; o.icerde = false; o.gorev = null; }
+    if(s.t === "git"){ var b = yerBul(s.yer); if(!b){ sonraki(); return true; } o._es.b = b; o._es.yol = yolBul(o.x, o.y, b.kapi[0], b.kapi[1]); tepki(o, b.e, 1500); }
+    if(s.t === "nokta") o._es.yol = yolBul(o.x, o.y, s.x, s.y);
+    if(s.t === "birlikte"){ var c = karBul(s.kim); if(!c){ sonraki(); return true; } if(c.emir){ c.emir = null; c._es = null; } if(c.beraber) beraberBitir(c); if(o.beraber) beraberBitir(o);
+      var sure = s.ne === "saril" ? 4000 : s.ne === "yuru" ? 60000 : 45000; beraberBasla(o, c, s.ne, sure, true, { x:o.x, y:o.y }); o._es.ber = true; tepki(c, "📩", 1500); }
+  }
+  if(s.t === "git" || s.t === "nokta"){
+    if(yuruYol(o, o._es.yol, .95, dt)){ o.yuruyor = false;
+      var n2 = E.l[E.i + 1], b2 = o._es.b;
+      if(b2 && n2 && n2.t === "kal" && !b2.duz && !b2.bilgi && b2.tur !== "kapi" && !b2.yuva){ o.gorev = { k:"emir", yer:b2, tip:"misafir" }; iceriGir(o, b2); }
+      sonraki(); }
+    return true; }
+  if(s.t === "kal"){
+    if(now - o._es.bas > s.dk * 60000){ sonraki(); return true; }
+    if(o.icerde && o.gorev && o.gorev.k === "emir") icHareket(o, o.gorev.yer, dt); else { o.yuruyor = false; if(Math.random() < dt * .05) tepki(o, ["⏳", "🙂", "🎵"][Math.floor(Math.random() * 3)], 1200); }
+    return true; }
+  if(s.t === "birlikte"){ if(!o.beraber){ sonraki(); return true; } beraberGuncelle(o, dt); return true; }
+  sonraki(); return true;
+}
+function emirFormu(o, adimlar){
+  var y = document.getElementById("dwKartYer"), l = adimlar || [], ek = null;
+  function ciz(){
+    var html = '<div class="dwKart ac" id="dwKart"><div class="dwBas"><div class="bos"><h3>📋 ' + esc(o.ad || "İsimsiz") + ' ne yapsın?</h3><small>Adımları sırayla ekle, sonra başlat</small></div><button class="dwIk" id="dwKap" aria-label="Kapat">✕</button></div>';
+    html += '<div class="dwAniL">' + (l.length ? l.map(function(s, i){ return '<div><b style="min-width:18px">' + (i + 1) + '</b><span>' + esc(adimYazi(s)) + '</span><button data-sil="' + i + '" aria-label="Sil">✕</button></div>'; }).join("") : '<span class="dwBosluk" style="font-size:13px">Henüz adım yok</span>') + '</div>';
+    if(ek === "git"){ html += '<label>Nereye gitsin?</label><div class="dwSec" id="dwEG"><button type="button" data-n="1">📍 Haritada seç</button>' + dunya.h.binalar.filter(function(b){ return b.tur !== "tarla" || true; }).map(function(b){ return '<button type="button" data-y="' + esc(b.k) + '">' + b.e + ' ' + esc(evMi(b) ? evAdi(b) : b.ad) + '</button>'; }).join("") + '</div>'; }
+    else if(ek === "kal"){ html += '<label>Ne kadar kalsın?</label><div class="dwSec" id="dwEK">' + [1, 5, 10, 20, 30, 60].map(function(d){ return '<button type="button" data-d="' + d + '">' + d + ' dk</button>'; }).join("") + '</div>'; }
+    else if(ek && ek.t === "kim"){ html += '<label>Kiminle?</label><div class="dwSec" id="dwEB">' + dunya.kar.filter(function(c){ return c !== o; }).map(function(c){ return '<button type="button" data-k="' + esc(c.id) + '">' + esc(c.ad || "İsimsiz") + '</button>'; }).join("") + '</div>'; }
+    else if(ek && ek.t === "ne"){ html += '<label>Ne yapsınlar?</label><div class="dwSec" id="dwEN">' + BIRLIKTE.map(function(q){ return '<button type="button" data-e="' + q[0] + '">' + q[1] + '</button>'; }).join("") + '</div>'; }
+    else html += '<div class="dwAniB" style="margin-top:8px"><button id="dwAG">＋ 🏃 Git</button><button id="dwAK">＋ ⏳ Kal</button><button id="dwAB">＋ 👥 Birlikte</button></div>';
+    html += '<button class="dwAna" id="dwEBas"' + (l.length ? '' : ' disabled') + '>▶️ Başlat</button><button class="dwIkinci" id="dwEV">Vazgeç</button></div>';
+    y.innerHTML = html; tutamakBagla();
+    document.getElementById("dwKap").onclick = kartKapat; document.getElementById("dwEV").onclick = function(){ kartAc(o); };
+    [].forEach.call(y.querySelectorAll("button[data-sil]"), function(b){ b.onclick = function(){ l.splice(+b.getAttribute("data-sil"), 1); ciz(); }; });
+    function bag(id, fn){ var e = document.getElementById(id); if(e) e.onclick = fn; }
+    bag("dwAG", function(){ ek = "git"; ciz(); }); bag("dwAK", function(){ ek = "kal"; ciz(); }); bag("dwAB", function(){ ek = { t:"kim" }; ciz(); });
+    [].forEach.call(y.querySelectorAll("#dwEG button[data-y]"), function(b){ b.onclick = function(){ l.push({ t:"git", yer:b.getAttribute("data-y") }); ek = null; ciz(); }; });
+    [].forEach.call(y.querySelectorAll("#dwEG button[data-n]"), function(b){ b.onclick = function(){ kartKapat(); toast("📍 Haritada bir yere dokun"); dunya.noktaSec = function(g){ l.push({ t:"nokta", x:g.x, y:g.y }); emirFormu(o, l); }; }; });
+    [].forEach.call(y.querySelectorAll("#dwEK button"), function(b){ b.onclick = function(){ l.push({ t:"kal", dk:+b.getAttribute("data-d") }); ek = null; ciz(); }; });
+    [].forEach.call(y.querySelectorAll("#dwEB button"), function(b){ b.onclick = function(){ ek = { t:"ne", kim:b.getAttribute("data-k") }; ciz(); }; });
+    [].forEach.call(y.querySelectorAll("#dwEN button"), function(b){ b.onclick = function(){ l.push({ t:"birlikte", kim:ek.kim, ne:b.getAttribute("data-e") }); ek = null; ciz(); }; });
+    bag("dwEBas", function(){ if(!l.length) return;
+      if(o.icerde || o.kapida){ var yb = o.gorev && o.gorev.yer; if(yb){ o.x = yb.kapi[0]; o.y = yb.kapi[1]; } o.icerde = false; o.kapida = 0; }
+      if(o.beraber) beraberBitir(o); o.gorev = null; o.mekanda = false; o.yolum = null; if(o.tepki && o.tepki.e === "💤") o.tepki = null;
+      o.emir = { l:l.slice(), i:0 }; o._es = null; tepki(o, "👍", 1500); kartAc(o); });
+  }
+  ciz();
+}
+
+/* ===================== DÜNYALAR (Paket 4) ===================== */
+function dunyaBaslik(){ var b = document.getElementById("dwDunyalar"); if(b) b.textContent = AKTIF === "ana" ? "🌍" : (dunyaBul(AKTIF) || {}).tip === "kisi" ? "🏡" : "👥"; var e = document.getElementById("dwDAd"); if(!e){ e = document.createElement("div"); e.id = "dwDAd"; e.className = "dwDAd"; dunya.el.appendChild(e); } e.textContent = dunyaAdi(AKTIF); }
+function dunyaMenu(){
+  var y = document.getElementById("dwKartYer"); if(!y) return; dunya.secili = null;
+  var l = [{ id:"ana" }].concat(DUNYALAR || []);
+  y.innerHTML = '<div class="dwKart" id="dwKart"><div class="dwBas"><div class="bos"><h3>Dünyalar</h3><small>Şu an: ' + esc(dunyaAdi(AKTIF)) + '</small></div><button class="dwIk" id="dwKap" aria-label="Kapat">✕</button></div><div class="dwAniL">' +
+    l.map(function(w){ var uy = w.id === "ana" ? "Herkes" : (w.uyeler || []).length + " kişi"; return '<div style="border-left:3px solid ' + (w.id === AKTIF ? "#ffd666" : "rgba(255,255,255,.2)") + '"><span><b>' + esc(dunyaAdi(w.id)) + '</b><small>' + esc(uy) + '</small></span>' + (w.id === AKTIF ? '<small style="align-self:center">buradasın</small>' : '<button data-git="' + esc(w.id) + '" style="font-size:13px;color:#ffe08a">Git ›</button>') + (w.id !== "ana" ? '<button data-duz="' + esc(w.id) + '" aria-label="Düzenle">✏️</button>' : '') + '</div>'; }).join("") +
+    '</div><div class="dwAniB"><button id="dwYK">＋ 🏡 Karakter dünyası</button><button id="dwYG">＋ 👥 Grup dünyası</button></div></div>';
+  requestAnimationFrame(function(){ var k = document.getElementById("dwKart"); if(k) k.classList.add("ac"); }); tutamakBagla();
+  document.getElementById("dwKap").onclick = kartKapat;
+  [].forEach.call(y.querySelectorAll("button[data-git]"), function(b){ b.onclick = function(){ dunyaGec(b.getAttribute("data-git")); }; });
+  [].forEach.call(y.querySelectorAll("button[data-duz]"), function(b){ b.onclick = function(){ dunyaFormu(dunyaBul(b.getAttribute("data-duz"))); }; });
+  document.getElementById("dwYK").onclick = function(){ dunyaFormu(null, "kisi"); };
+  document.getElementById("dwYG").onclick = function(){ dunyaFormu(null, "grup"); };
+}
+function tumKarakterler(){   // tüm dünyalardaki karakterler (menüde seçmek için)
+  return FBS.F.getDocs(kolRef()).then(function(q){ return Promise.all(q.docs.filter(function(d){ return d.id.charAt(0) !== "_"; }).map(function(d){ var v = d.data() || {}; var oku = v.enc ? (KRIPTO.key ? coz(KRIPTO.key, v.enc).catch(function(){ return null; }) : Promise.resolve(null)) : Promise.resolve(v.acik ? JSON.parse(v.acik) : null); return oku.then(function(o){ if(o) o.id = d.id; return o; }); })); }).then(function(l){ return l.filter(Boolean); });
+}
+function dunyaFormu(w, tip){
+  var y = document.getElementById("dwKartYer"), yeni = !w; w = w ? JSON.parse(JSON.stringify(w)) : { id:"w" + Date.now().toString(36), tip:tip, ad:"", uyeler:[], sahip:null, t:Date.now() };
+  y.innerHTML = '<div class="dwKart ac" id="dwKart"><div class="dwBas"><div class="bos"><h3>Yükleniyor…</h3></div></div></div>';
+  tumKarakterler().then(function(hepsi){
+    function ciz(){
+      y.innerHTML = '<div class="dwKart ac" id="dwKart"><div class="dwBas"><div class="bos"><h3>' + (yeni ? (w.tip === "kisi" ? "Yeni karakter dünyası" : "Yeni grup dünyası") : "Dünyayı düzenle") + '</h3><small>' + (w.tip === "kisi" ? "Bir karakterin kendi küçük dünyası; istersen başkalarını da ekle" : "Bir grubun hatıra dünyası (örn. Lise kankaları)") + '</small></div><button class="dwIk" id="dwKap" aria-label="Kapat">✕</button></div>' +
+        (w.tip === "kisi" ? '<label>Kimin dünyası?</label><div class="dwSec" id="dwWS">' + hepsi.map(function(o){ return '<button type="button" data-k="' + esc(o.id) + '" class="' + (w.sahip === o.id ? "on" : "") + '">' + esc(o.ad || "İsimsiz") + '</button>'; }).join("") + '</div>' : '<label for="dwWA">Dünyanın adı</label><input type="text" id="dwWA" maxlength="30" value="' + esc(w.ad || "") + '" placeholder="Lise kankaları">') +
+        '<label>Bu dünyada kimler var?</label><div class="dwSec" id="dwWU">' + hepsi.map(function(o){ return '<button type="button" data-k="' + esc(o.id) + '" class="' + ((w.uyeler || []).indexOf(o.id) >= 0 ? "on" : "") + '">' + esc(o.ad || "İsimsiz") + '</button>'; }).join("") + '</div>' +
+        '<small>Karakterler büyük dünyada da kalır; buradaki evleri, işleri ve alanları ayrıdır.</small><button class="dwAna" id="dwWK">' + (yeni ? "Oluştur ve git" : "Kaydet") + '</button>' + (yeni ? '' : '<button class="dwIkinci" id="dwWSil">🗑 Dünyayı sil</button>') + '</div>';
+      tutamakBagla(); document.getElementById("dwKap").onclick = kartKapat;
+      [].forEach.call(y.querySelectorAll("#dwWS button"), function(b){ b.onclick = function(){ w.sahip = b.getAttribute("data-k"); if((w.uyeler || []).indexOf(w.sahip) < 0) w.uyeler = (w.uyeler || []).concat([w.sahip]); ciz(); }; });
+      [].forEach.call(y.querySelectorAll("#dwWU button"), function(b){ b.onclick = function(){ var id = b.getAttribute("data-k"), i = w.uyeler.indexOf(id); if(i >= 0) w.uyeler.splice(i, 1); else w.uyeler.push(id); b.classList.toggle("on"); }; });
+      var sl = document.getElementById("dwWSil"); if(sl) sl.onclick = function(){ if(!sl.dataset.emin){ sl.dataset.emin = "1"; sl.textContent = "Emin misin? Bu dünyanın şehri silinir"; return; }
+        DUNYALAR = (DUNYALAR || []).filter(function(q){ return q.id !== w.id; }); dunyalarKaydet().then(function(){ ["_sehir_", "_durum_", "_hayvanlar_", "_wk_"].forEach(function(p){ FBS.F.deleteDoc(altRef("dunya", p === "_wk_" ? "_wk_" + w.id : p + w.id)).catch(function(){}); }); toast("Silindi"); if(AKTIF === w.id) dunyaGec("ana"); else dunyaMenu(); }); };
+      document.getElementById("dwWK").onclick = function(){
+        if(w.tip === "kisi"){ if(!w.sahip){ toast("Kimin dünyası olduğunu seç"); return; } var sa = hepsi.filter(function(o){ return o.id === w.sahip; })[0]; w.ad = (sa && sa.ad ? iyelik(sa.ad) : "İsimsiz") + " dünyası"; }
+        else { w.ad = document.getElementById("dwWA").value.trim() || "Grup dünyası"; }
+        DUNYALAR = (DUNYALAR || []).filter(function(q){ return q.id !== w.id; }).concat([w]);
+        var bt = this; bt.disabled = true;
+        dunyalarKaydet().then(function(){ if(yeni) dunyaGec(w.id); else if(w.id === AKTIF){ bulutGecis(function(){ sok(); acIcerik(); }); } else dunyaMenu(); }).catch(function(){ bt.disabled = false; toast("Kaydedilemedi"); });
+      };
+    }
+    ciz();
+  }).catch(function(){ toast("Karakterler okunamadı"); kartKapat(); });
+}
+/* kapı köprü: başka dünyaya geçit */
+function kapiCiz(x, b, t){
+  var p = izo(b.x + .5, b.y + .5), zk = dunya.h.z;
+  var A = izo(b.x, b.y), B = izo(b.x + 1, b.y), C = izo(b.x + 1, b.y + 1), D = izo(b.x, b.y + 1);
+  cokgen(x, [A, B, C, D], "#a8774b"); x.strokeStyle = "rgba(60,35,20,.4)"; x.lineWidth = 1; x.beginPath(); for(var i = 1; i < 5; i++){ var u = i / 5; x.moveTo(A.x + (D.x - A.x) * u, A.y + (D.y - A.y) * u); x.lineTo(B.x + (C.x - B.x) * u, B.y + (C.y - B.y) * u); } x.stroke();
+  x.fillStyle = "#8a929e"; x.fillRect(p.x - 18, p.y - 46, 6, 46); x.fillRect(p.x + 12, p.y - 46, 6, 46);
+  x.strokeStyle = "#8a929e"; x.lineWidth = 6; x.beginPath(); x.arc(p.x, p.y - 46, 15, Math.PI, 0); x.stroke();
+  var g = x.createRadialGradient(p.x, p.y - 30, 2, p.x, p.y - 30, 18); g.addColorStop(0, "rgba(255,255,255,.95)"); g.addColorStop(.4, "rgba(180,140,255,.85)"); g.addColorStop(1, "rgba(90,60,220,.55)");
+  x.fillStyle = g; x.beginPath(); x.ellipse(p.x, p.y - 30, 12, 16 + Math.sin(t * 2) * 1.5, 0, 0, 7); x.fill();
+  x.strokeStyle = "rgba(255,255,255,.7)"; x.lineWidth = 1.5; for(var k = 0; k < 3; k++){ x.beginPath(); x.ellipse(p.x, p.y - 30, 9 - k * 3, 12 - k * 4, t * (1 + k * .5), .3, 4.5); x.stroke(); }
+  for(var s2 = 0; s2 < 5; s2++){ var a = t * 1.5 + s2 * 1.3; x.fillStyle = "rgba(220,200,255," + (.5 + .5 * Math.sin(a * 2)) + ")"; x.fillRect(p.x + Math.cos(a) * 20 - 1, p.y - 30 + Math.sin(a) * 22 - 1, 2, 2); }
+  var hd = b.hedef ? dunyaAdi(b.hedef) : "Hedef seçilmedi"; x.font = "bold 10px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; var tw = x.measureText(hd).width + 14; x.fillStyle = "rgba(20,26,60,.78)"; x.beginPath(); if(x.roundRect) x.roundRect(p.x - tw / 2, p.y - 76, tw, 16, 8); else x.rect(p.x - tw / 2, p.y - 76, tw, 16); x.fill(); x.fillStyle = "#e0d4ff"; x.fillText(hd, p.x, p.y - 67.5);
+  if(karanlik() > 0) isikEkle(p.x, p.y - 28, 60, "170,130,255");
+}
+function kapiKartAc(b){
+  var y = document.getElementById("dwKartYer"); if(!y) return; dunya.secili = null;
+  var l = [{ id:"ana" }].concat(DUNYALAR || []).filter(function(w){ return w.id !== AKTIF; });
+  y.innerHTML = '<div class="dwKart" id="dwKart"><div class="dwBas"><div class="bos"><h3>🌀 Dünya kapısı</h3><small>' + (b.hedef ? "Açıldığı yer: " + esc(dunyaAdi(b.hedef)) : "Kapının hangi dünyaya açılacağını seç") + '</small></div><button class="dwIk" id="dwKap" aria-label="Kapat">✕</button></div>' +
+    (b.hedef ? '<button class="dwAna" id="dwKGec" style="margin:4px 0 8px">🌀 Kapıdan geç</button>' : '') +
+    '<label>Nereye açılsın?</label>' + (l.length ? '<div class="dwSec" id="dwKH">' + l.map(function(w){ return '<button type="button" data-w="' + esc(w.id) + '" class="' + (b.hedef === w.id ? "on" : "") + '">' + esc(dunyaAdi(w.id)) + '</button>'; }).join("") + '</div>' : '<p class="dwBosluk">Önce 🌍 menüsünden yeni bir dünya oluştur</p>') + '</div>';
+  requestAnimationFrame(function(){ var k = document.getElementById("dwKart"); if(k) k.classList.add("ac"); }); tutamakBagla();
+  document.getElementById("dwKap").onclick = kartKapat;
+  var g = document.getElementById("dwKGec"); if(g) g.onclick = function(){ dunyaGec(b.hedef); };
+  [].forEach.call(y.querySelectorAll("#dwKH button"), function(bt){ bt.onclick = function(){ var ham = dunya.sehir.binalar.filter(function(q){ return q.k === b.k; })[0]; if(ham){ ham.hedef = bt.getAttribute("data-w"); haritaYenile(); sehirKaydet(); kapiKartAc(yerBul(b.k)); } }; });
+}
+/* karakteri kapıdan başka dünyaya gönder */
+function gonderMenu(o){
+  var y = document.getElementById("dwKartYer"), l = [{ id:"ana" }].concat(DUNYALAR || []).filter(function(w){ return w.id !== AKTIF; });
+  y.innerHTML = '<div class="dwKart ac" id="dwKart"><div class="dwBas"><div class="bos"><h3>🌀 ' + esc(o.ad || "İsimsiz") + ' nereye gitsin?</h3><small>En yakın dünya kapısına yürür ve karşıya geçer</small></div><button class="dwIk" id="dwKap" aria-label="Kapat">✕</button></div>' +
+    (l.length ? '<div class="dwSec" id="dwGM">' + l.map(function(w){ return '<button type="button" data-w="' + esc(w.id) + '">' + esc(dunyaAdi(w.id)) + '</button>'; }).join("") + '</div>' : '<p class="dwBosluk">Önce 🌍 menüsünden yeni bir dünya oluştur</p>') + '<button class="dwIkinci" id="dwGV">Vazgeç</button></div>';
+  tutamakBagla(); document.getElementById("dwKap").onclick = kartKapat; document.getElementById("dwGV").onclick = function(){ kartAc(o); };
+  [].forEach.call(y.querySelectorAll("#dwGM button"), function(bt){ bt.onclick = function(){
+    var hedef = bt.getAttribute("data-w"), kapilar = dunya.h.binalar.filter(function(b){ return b.tur === "kapi"; });
+    if(!kapilar.length){ toast("Bu dünyada kapı yok · Şehri düzenle → Ekle → 🌀 Dünya kapısı"); return; }
+    var k = kapilar.filter(function(b){ return b.hedef === hedef; })[0] || kapilar.sort(function(a, c){ return Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(c.x - o.x, c.y - o.y); })[0];
+    o.gonder = { hedef:hedef, kapi:k.k }; o.yolum = null; o.gorev = null; o.icerde = false; o.mekanda = false; o.gecisYol = yolBul(o.x, o.y, k.x + .5, k.y + 1.2); tepki(o, "🌀", 2000); kartKapat(); toast((o.ad || "İsimsiz") + " kapıya yürüyor");
+  }; });
+}
+function gonderGuncelle(o, dt){
+  if(!o.gonder) return false;
+  var l = o.gecisYol;
+  if(l && l.length){ var h = l[0], dx = h[0] - o.x, dy = h[1] - o.y, dd = Math.hypot(dx, dy), st = Math.min(.9 * dt, dd); if(dd > .001){ o.x += dx / dd * st; o.y += dy / dd * st; if(Math.abs(dx - dy) > .01) o.yon = (dx - dy) > 0 ? 1 : -1; } o.yuruyor = true; if(dd < .04) l.shift(); return true; }
+  // kapıya vardı: karşıya geç
+  var hedef = o.gonder.hedef; o.gonder = null; titre(20); toast("✨ " + (o.ad || "İsimsiz") + " kapıdan geçti → " + dunyaAdi(hedef));
+  DUNYALAR = DUNYALAR || [];
+  if(AKTIF !== "ana"){ var bu = dunyaBul(AKTIF); if(bu) bu.uyeler = (bu.uyeler || []).filter(function(id){ return id !== o.id; }); }
+  if(hedef === "ana"){ o.uzakta = null; } else { var w = dunyaBul(hedef); if(w && (w.uyeler || []).indexOf(o.id) < 0) w.uyeler = (w.uyeler || []).concat([o.id]); if(AKTIF === "ana") o.uzakta = hedef; }
+  dunyalarKaydet().catch(function(){}); karakterKaydet(o).catch(function(){});
+  dunya.kar = dunya.kar.filter(function(z){ return z !== o; });
+  return true;
+}
 
 /* ===================== HAYVANLAR (Paket 2) ===================== */
 var HAYVAN = {
@@ -1944,7 +2213,7 @@ var HAYVAN = {
 };
 var MAX_HAYVAN = 40;
 function cinsBul(a){ var c = HAYVAN[a.tur].cins; for(var i = 0; i < c.length; i++) if(c[i][0] === a.cins) return c[i]; return c[0]; }
-function hayvanKaydet(){ return belgeYaz("_hayvanlar", { liste:(dunya.hayvanlar || []).filter(function(a){ return !a.yabani; }).map(function(a){ return { id:a.id, tur:a.tur, cins:a.cins, ad:a.ad || "", yuva:a.yuva || null, sahip:a.sahip || null }; }) }).catch(function(){ toast("Hayvanlar kaydedilemedi"); }); }
+function hayvanKaydet(){ return belgeYaz(belgeAd("_hayvanlar"), { liste:(dunya.hayvanlar || []).filter(function(a){ return !a.yabani; }).map(function(a){ return { id:a.id, tur:a.tur, cins:a.cins, ad:a.ad || "", yuva:a.yuva || null, sahip:a.sahip || null }; }) }).catch(function(){ toast("Hayvanlar kaydedilemedi"); }); }
 function hayvanMerkez(a){
   var y = a.yuva && yerBul(a.yuva); if(y) return { x:y.kapi[0], y:y.kapi[1], yuva:y };
   var s = a.sahip && karBul(a.sahip); if(s) return { x:s.x, y:s.y };
@@ -2194,5 +2463,5 @@ function yuvaKartAc(b){
     uygun.forEach(function(a){ if(sec.indexOf(a.id) >= 0) a.yuva = b.k; else if(a.yuva === b.k) a.yuva = null; a.bek = 0; }); hayvanKaydet(); toast("Kaydedildi"); yuvaKartAc(b); };
 }
 
-window.dolphWorld = { ac:ac, kapat:kapat, acikMi:function(){ return !!dunya; }, _d:function(){ return dunya; } };
+window.dolphWorld = { ac:ac, kapat:kapat, acikMi:function(){ return !!dunya; }, _d:function(){ return dunya; }, _kart:function(o){ kartAc(o); } };
 })();
