@@ -33,5 +33,25 @@
   "categories": [
     "health",
     "lifestyle"
-  ]
+  ],
+  "share_target": {
+    "action": "/uyurgezer-al",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "files": [
+        {
+          "name": "ses",
+          "accept": [
+            "audio/wav",
+            "audio/x-wav",
+            "audio/*",
+            ".wav"
+          ]
+        }
+      ]
+    }
+  }
 }

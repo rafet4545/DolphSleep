@@ -267,6 +267,7 @@ export default {
       if (req.method !== "POST") return json({ hata: "yontem" }, 405);
       try { return await ai(req, env, ctx); } catch (e) { return json({ hata: "sunucu", detay: String(e && e.message || e) }, 500); }
     }
+    if (u.pathname === "/uyurgezer-al") return Response.redirect(u.origin + "/?uyurgezer=hata", 303);   // servis çalışanı yoksa
     return env.ASSETS.fetch(req);
   },
 };
