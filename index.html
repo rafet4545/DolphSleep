@@ -233,34 +233,29 @@ body.aydin .kart,body.aydin .yeniRuya,body.aydin .uyari,body.aydin .kapanBtn,bod
   background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.02) 50%,rgba(255,255,255,.06));
   -webkit-backdrop-filter:blur(5px) saturate(180%) brightness(1.05);backdrop-filter:blur(5px) saturate(180%) brightness(1.05)}
 #cubuk::before{content:"";position:absolute;inset:1px 16% auto;height:42%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,0));pointer-events:none;z-index:-1}
-#cubuk.tut{transform:translateX(-50%) scale(1.04)}
+#cubuk.tut{transform:translateX(-50%)}
 #cubuk button{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 6px;border:0;background:none;color:rgba(255,255,255,.72);font-family:inherit;cursor:pointer;transition:color .25s;text-shadow:0 1px 3px rgba(0,0,0,.35);touch-action:none}
 #cubuk button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s cubic-bezier(.3,1.6,.5,1);filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
 #cubuk button svg .dolu{fill:currentColor;stroke:none}
 #cubuk button small{font-size:11px;font-weight:600;letter-spacing:.2px}
 #cubuk button.on{color:#fff}
 #cubuk button.on svg{transform:scale(1.1)}
-.lens{position:absolute;top:-5px;left:2px;width:96px;bottom:-5px;border-radius:999px;z-index:2;pointer-events:none;
-  background:radial-gradient(120% 140% at 30% 0%,rgba(255,255,255,.22),rgba(255,255,255,.03) 55%,rgba(255,255,255,.07));
-  box-shadow:inset 0 1px 1.5px rgba(255,255,255,.85),inset 0 -1px 1px rgba(255,255,255,.35),inset 1px 0 1px rgba(255,255,255,.3),inset -1px 0 1px rgba(255,255,255,.3),inset 0 -10px 16px rgba(255,255,255,.06),0 4px 14px rgba(0,0,0,.18);
-  -webkit-backdrop-filter:brightness(1.06);backdrop-filter:brightness(1.06);
-  transform:translateX(0);will-change:transform;transition:background .25s,box-shadow .25s}
-.lens.tut{background:radial-gradient(120% 140% at 30% 0%,rgba(255,255,255,.2),rgba(255,255,255,.02) 55%,rgba(255,255,255,.06));box-shadow:inset 0 1px 2px rgba(255,255,255,1),inset 0 -1px 1.5px rgba(255,255,255,.5),inset 1px 0 1px rgba(255,255,255,.45),inset -1px 0 1px rgba(255,255,255,.45),0 14px 30px rgba(0,0,0,.38),0 3px 8px rgba(0,0,0,.2);-webkit-backdrop-filter:blur(1px) brightness(1.12);backdrop-filter:blur(1px) brightness(1.12)}
-.lens.yay{transition:transform .5s cubic-bezier(.25,1.45,.45,1),background .25s,box-shadow .25s}
-#cubuk button.hedef svg{transform:scale(1.25)}
-/* gerçek cam: mercek altındakini büyütür, kenarda büker, renkleri saçar */
-.lensIc{position:absolute;inset:0;border-radius:inherit;overflow:hidden;-webkit-backdrop-filter:blur(11px) brightness(1.08) saturate(160%);backdrop-filter:blur(11px) brightness(1.08) saturate(160%);background:rgba(18,22,58,.24)}
-.lensBuk{position:absolute;inset:0}
-.lensSira{position:absolute;left:4px;top:11px;display:grid;grid-template-columns:repeat(3,88px);will-change:transform}
-.lensSira button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 6px;border:0;background:none;color:rgba(255,255,255,.8);font-family:inherit;text-shadow:0 1px 3px rgba(0,0,0,.35)}
-.lensSira button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+.lens{position:absolute;top:6px;left:6px;width:88px;bottom:6px;border-radius:999px;z-index:2;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 45%,rgba(255,255,255,.09));
+  box-shadow:inset 0 0 0 .6px rgba(255,255,255,.42),inset 1.2px 1.4px 1px -.5px rgba(255,255,255,.75),inset -1.2px -1.4px 1px -.5px rgba(255,255,255,.32),inset 0 -6px 12px -6px rgba(255,255,255,.18),0 3px 10px rgba(0,0,0,.16);
+  transform:translateX(0);will-change:transform;transition:box-shadow .25s}
+.lens.tut{box-shadow:inset 0 0 0 .6px rgba(255,255,255,.55),inset 1.4px 1.6px 1px -.5px rgba(255,255,255,.9),inset -1.4px -1.6px 1px -.5px rgba(255,255,255,.42),inset 0 -6px 12px -6px rgba(255,255,255,.22),0 6px 16px rgba(0,0,0,.22)}
+.lens.yay{transition:transform .5s cubic-bezier(.25,1.3,.45,1),box-shadow .25s}
+#cubuk button.hedef svg{transform:none}
+/* iOS tarzı cam: altındaki ikon net ve hafif büyük görünür; alttaki asıl ikon merceğin altında sönükleşir (çift görünmez) */
+.lensIc{position:absolute;inset:0;border-radius:inherit;overflow:hidden;-webkit-backdrop-filter:blur(1.5px) saturate(115%) brightness(1.03);backdrop-filter:blur(1.5px) saturate(115%) brightness(1.03)}
+.lensSira{position:absolute;left:0;top:0;display:grid;grid-template-columns:repeat(3,88px);will-change:transform}
+.lensSira button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 6px;border:0;background:none;color:#fff;font-family:inherit;text-shadow:0 1px 3px rgba(0,0,0,.3)}
+.lensSira button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
 .lensSira button svg .dolu{fill:currentColor;stroke:none}
 .lensSira button small{font-size:11px;font-weight:600;letter-spacing:.2px}
-.lensSira button.on,.lensSira button.hedef{color:#fff}
-.lens::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;z-index:3;pointer-events:none;background:conic-gradient(from 210deg,#8fd8ff,#c9a2ff 70deg,#ff9ec4 130deg,#ffe78a 190deg,#9dffd0 260deg,#8fd8ff);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:.28;transition:opacity .3s;mix-blend-mode:screen}
-.lens::after{content:"";position:absolute;left:14%;right:14%;top:3px;height:34%;border-radius:999px;z-index:3;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0))}
-.lens.tut::before{opacity:.85}
+.lens::after{content:"";position:absolute;left:18%;right:18%;top:2px;height:30%;border-radius:999px;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0))}
+#cubuk button{transition:color .25s,opacity .12s}
 #cubuk button.hedef{color:#fff}
 /* rüyalar */
 .kilitEkran{text-align:center;padding:40px 6px 10px}
@@ -414,17 +409,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 </div>
 </main>
 <nav id="cubuk" aria-label="Sekmeler">
-  <div class="lens" id="lens"><div class="lensIc"><div class="lensBuk" id="lensBuk"><div class="lensSira" id="lensSira"></div></div></div></div>
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="camBuk" filterUnits="userSpaceOnUse" x="-8" y="-8" width="112" height="91" color-interpolation-filters="sRGB">
-    <feImage id="camHarita" x="0" y="0" width="96" height="75" preserveAspectRatio="none" result="h"/>
-    <feDisplacementMap in="SourceGraphic" in2="h" scale="5" xChannelSelector="R" yChannelSelector="G" result="r"/>
-    <feDisplacementMap in="SourceGraphic" in2="h" scale="6.2" xChannelSelector="R" yChannelSelector="G" result="g"/>
-    <feDisplacementMap in="SourceGraphic" in2="h" scale="7.4" xChannelSelector="R" yChannelSelector="G" result="b"/>
-    <feColorMatrix in="r" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="r2"/>
-    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="g2"/>
-    <feColorMatrix in="b" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="b2"/>
-    <feBlend in="r2" in2="g2" mode="screen" result="rg"/><feBlend in="rg" in2="b2" mode="screen"/>
-  </filter></svg>
+  <div class="lens" id="lens"><div class="lensIc"><div class="lensSira" id="lensSira"></div></div></div>
   <button data-i="0"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 9.5 4.25 4.25 0 0 0 7 18Z"/><path d="M18.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6Z" class="dolu"/></svg><small>Rüyalar</small></button>
   <button data-i="1" class="on"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><small>Uyku</small></button>
   <button data-i="2"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg><small>Gün</small></button>
@@ -457,7 +442,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 59;
+var SURUM = 60;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -1309,52 +1294,22 @@ function sekmeGit(i, hizli){ sonSekme = i; kaydir.scrollTo({ left:i*kaydir.clien
 var birak = null, birakZ = 0, sonHedef = -1;
 function titre(ms){ try{ navigator.vibrate && navigator.vibrate(ms); }catch(e){} }
 /* mercek içi: düğmelerin kopyası büyütülüp bükülerek gösterilir (gerçek cam etkisi) */
-var lensSira = document.getElementById("lensSira"), lensBuk = document.getElementById("lensBuk"), camDM = [].slice.call(document.querySelectorAll("#camBuk feDisplacementMap"));
+var lensSira = document.getElementById("lensSira");
 lensSira.innerHTML = cubukB.map(function(b){ return '<button tabindex="-1" aria-hidden="true">' + b.innerHTML + '</button>'; }).join("");
-var lensSiraB = [].slice.call(lensSira.children);
-(function camHarita(){   // kenarlara doğru artan kırılma haritası (R: yatay, G: dikey)
-  var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && "ontouchend" in document) || (/Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|Android/.test(ua));
-  if(ios) return;   // Safari'de sade cam (büyütme var, bükme yok)
-  try{
-    var W = 192, H = 120, c = document.createElement("canvas"); c.width = W; c.height = H; var x = c.getContext("2d"), im = x.createImageData(W, H);
-    for(var y = 0; y < H; y++) for(var i = 0; i < W; i++){
-      var u = i / (W - 1) * 2 - 1, v = y / (H - 1) * 2 - 1, d = Math.pow(Math.pow(Math.abs(u), 4) + Math.pow(Math.abs(v), 4), .25);
-      var e = Math.max(0, Math.min(1, (d - .72) / .28)); e = e * e * (3 - 2 * e);
-      var o = (y * W + i) * 4; im.data[o] = 128 + u * e * 127; im.data[o + 1] = 128 + v * e * 60;   // kenarda dışarıdan ışık alır (cam kenarı kırılması) im.data[o + 2] = 128; im.data[o + 3] = 255;
-    }
-    x.putImageData(im, 0, 0);
-    var fi = document.getElementById("camHarita"), url = c.toDataURL(), on = new Image();
-    on.onload = function(){   // harita yüklenmeden filtre açılırsa her şey kayar; önce yükle, sonra aç
-      fi.setAttribute("href", url); fi.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", url);
-      setTimeout(function(){   // mercek ölçüsünü filtreye yaz
-        var w = lensBuk.offsetWidth || 96, h = lensBuk.offsetHeight || 75, f = document.getElementById("camBuk");
-        fi.setAttribute("width", w); fi.setAttribute("height", h); f.setAttribute("width", w + 16); f.setAttribute("height", h + 16);
-        camHazir = true; camGuc = -1; lensCiz(); }, 120);
-    };
-    on.src = url;
-  }catch(e){}
-})();
-var camGuc = -1, camHazir = false;
-function camAyarla(g){   // dururken duru cam; tutup kaydırınca kenarlar bükülür, renkler saçılır
-  if(!camHazir) return;
-  var ac = g > 0 ? "url(#camBuk)" : ""; if(lensBuk.style.filter !== ac) lensBuk.style.filter = ac;
-  if(!g) return;
-  g = Math.round(g * 100) / 100; if(g === camGuc) return; camGuc = g; [5, 6.2, 7.4].forEach(function(b, i){ if(camDM[i]) camDM[i].setAttribute("scale", (b * g).toFixed(3)); }); }
 function lensCiz(){
   var ks = kaydir.scrollLeft / Math.max(1, kaydir.clientWidth), k, sx, sy, ty = 0;
-  if(sur){ var v = Math.min(1, Math.abs(sur.v)/2.2); k = sur.k; sx = 1.3 + .28*v; sy = 1.3 - .12*v; ty = -7; }
+  if(sur){ var v = Math.min(1, Math.abs(sur.v)/2.2); k = sur.k; sx = 1 + .06*v; sy = 1 - .035*v; }
   else if(birak != null){ k = birak; sx = sy = 1; }
-  else { k = ks; var f = k - Math.floor(k), e = Math.sin(Math.PI*f); sx = 1 + .3*e; sy = 1 - .1*e; }
+  else { k = ks; var f = k - Math.floor(k), e = Math.sin(Math.PI*f); sx = 1 + .06*e; sy = 1 - .035*e; }
   lens.style.transform = "translateX("+(k*LW).toFixed(1)+"px) translateY("+ty+"px) scale("+sx.toFixed(3)+","+sy.toFixed(3)+")";
-  var buy = sur ? 1.32 : 1.14, hiz = sur ? Math.min(1, Math.abs(sur.v) / 2.2) : 0;   // tutunca daha çok büyütür ve büker
+  var buy = sur ? 1.12 : 1.06;   // mercek altını hafif büyütür
   lensSira.style.transformOrigin = (k*LW + LW/2).toFixed(1) + "px 50%";
-  lensSira.style.transform = "translate(" + (-k*LW).toFixed(1) + "px," + (-ty/sy).toFixed(1) + "px) scale(" + (buy/sx).toFixed(3) + "," + (buy/sy).toFixed(3) + ")";
-  camAyarla(sur ? .7 + hiz * .9 : 0);
+  lensSira.style.transform = "translateX(" + (-k*LW).toFixed(1) + "px) scale(" + (buy/sx).toFixed(3) + "," + (buy/sy).toFixed(3) + ")";
+  cubukB.forEach(function(b, j){ b.style.opacity = Math.min(1, Math.abs(j - k) * 1.35).toFixed(2); });   // asıl ikon merceğin altında söner
   var i = Math.max(0, Math.min(2, Math.round(ks)));
   if(i !== aktifSekme){ aktifSekme = i; sonSekme = i; cubukB.forEach(function(b, j){ b.classList.toggle("on", j===i); }); sekmeAcildi(i); }
-  lensSiraB.forEach(function(b, j){ b.classList.toggle("on", j===aktifSekme); });
   var h = sur ? Math.max(0, Math.min(2, Math.round(sur.k))) : -1;
-  if(h !== sonHedef){ cubukB.forEach(function(b, j){ b.classList.toggle("hedef", j===h); }); lensSiraB.forEach(function(b, j){ b.classList.toggle("hedef", j===h); }); if(sur && sonHedef !== -1) titre(6); sonHedef = h; }
+  if(h !== sonHedef){ cubukB.forEach(function(b, j){ b.classList.toggle("hedef", j===h); }); if(sur && sonHedef !== -1) titre(6); sonHedef = h; }
 }
 kaydir.addEventListener("scroll", function(){ if(lensRaf) return; lensRaf = requestAnimationFrame(function(){ lensRaf = 0; lensCiz(); }); }, { passive:true });
 addEventListener("resize", function(){ sekmeGit(aktifSekme, true); });
