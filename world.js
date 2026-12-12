@@ -546,9 +546,9 @@ function muzikSec(){ if(AKTIF === "ters") return "ters"; var h = saat(); return 
 function muzikSus(sn){ var m = SES.muzik; SES.muzik = null; if(!m || !SES.ctx) return; var n = SES.ctx.currentTime; try{ m.g.gain.cancelScheduledValues(n); m.g.gain.setValueAtTime(m.g.gain.value, n); m.g.gain.linearRampToValueAtTime(0, n + sn); m.s.stop(n + sn + .05); }catch(e){} }
 function muzikAyarla(){
   if(!SES.ctx || !dunya) return; var ad = muzikSec(); if(ad === SES.muzikAd) return; SES.muzikAd = ad;
-  var dosya = ad === "ters" ? "muzik_gece" : ad;
+  var dosya = ad === "ters" ? "muzik_ters" : ad;
   sesYukle(dosya).then(function(b){ if(!b || SES.muzikAd !== ad || !dunya) return; var c = SES.ctx, s = c.createBufferSource(), g = c.createGain();
-    s.buffer = b; s.loop = true; s.loopStart = 0; s.loopEnd = Math.min(b.duration, { muzik_gunesli:19.2, muzik_yagmurlu:60 / 84 * 32, muzik_karli:60 / 90 * 32, muzik_gece:60 / 66 * 32, ters:60 / 66 * 32 }[ad] || b.duration); if(ad === "ters") s.playbackRate.value = .7;   // Ters Dünya: yavaş, pes, ürkütücü g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(.3, c.currentTime + 2.5);
+    s.buffer = b; s.loop = true; s.loopStart = 0; s.loopEnd = Math.min(b.duration, { muzik_gunesli:19.2, muzik_yagmurlu:60 / 84 * 32, muzik_karli:60 / 90 * 32, muzik_gece:60 / 66 * 32 }[ad] || b.duration);   // Ters Dünya: kendi şarkısı, baştan sona döner g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(.3, c.currentTime + 2.5);
     s.connect(g); g.connect(SES.ana); s.start(); muzikSus(2); SES.muzik = { s:s, g:g }; });
 }
 function muzikDur(){ SES.muzikAd = null; muzikSus(1.2); }
