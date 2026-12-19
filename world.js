@@ -322,7 +322,7 @@ function karakterYukle(){
     }));
   }).then(function(l){ return l.filter(Boolean).sort(function(a, b){ return (a.t || 0) - (b.t || 0); }); });
 }
-var KAYIT_ALAN = ["id", "t", "ad", "yakinlik", "yer", "tanit", "sev", "dikkat", "icecek", "yemek", "etiket", "img", "anilar", "iliski", "ev", "is", "okul", "hv", "uzakta", "kus"];
+var KAYIT_ALAN = ["id", "t", "ad", "yakinlik", "yer", "tanit", "sev", "dikkat", "icecek", "yemek", "etiket", "img", "anilar", "iliski", "ev", "is", "okul", "hv", "uzakta", "kus", "takma"];
 var DALAN = ["ev", "is", "okul", "rotalar"];
 function rotaTemiz(l){ return (l || []).map(function(z){ var q = { tip:z.tip, n:z.n }; if(z.bas != null){ q.bas = z.bas; q.bit = z.bit; } return q; }); }
 function karakterKaydet(o){
@@ -339,7 +339,7 @@ function dunyaBul(id){ return (DUNYALAR || []).filter(function(w){ return w.id =
 function dunyaAdi(id){ if(id === "ana") return "🌍 Büyük dünya"; if(id === "ters") return "🌀 Ters Dünya"; var w = dunyaBul(id); return w ? (w.tip === "kisi" ? "🏡 " : "👥 ") + w.ad : "Dünya"; }
 /* aktif dünyada kimler var + o dünyaya özel ev/iş/rota */
 function dunyaKarakterleri(l){
-  if(dunya) dunya.kusSay = l.filter(function(o){ return o.kus; }).length;
+  if(dunya){ dunya.kusSay = l.filter(function(o){ return o.kus; }).length; dunya.hepsi = l; }
   if(AKTIF === "ters") return l.filter(function(o){ return o.kus; });   // küsler sadece Ters Dünya'da
   l = l.filter(function(o){ return !o.kus; });
   if(AKTIF === "ana") return l.filter(function(o){ return !o.uzakta || o.uzakta === "ana"; });
@@ -455,20 +455,51 @@ function dosyaOku(f){ return new Promise(function(ok, no){ var fr = new FileRead
 
 var VARSAYILAN = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 200"><ellipse cx="60" cy="70" rx="44" ry="46" fill="#f9e0cd" stroke="#7a4a3a" stroke-width="3"/><path d="M16 66 C14 30 40 18 60 18 C82 18 106 30 104 66 C96 50 84 44 60 44 C36 44 24 50 16 66Z" fill="#6b4a33"/><circle cx="44" cy="74" r="8" fill="#3a1a10"/><circle cx="76" cy="74" r="8" fill="#3a1a10"/><circle cx="41" cy="71" r="3" fill="#fff"/><circle cx="73" cy="71" r="3" fill="#fff"/><path d="M50 94 Q60 102 70 94" fill="none" stroke="#7a3a2a" stroke-width="3" stroke-linecap="round"/><path d="M30 120 Q60 108 90 120 L96 170 L24 170Z" fill="#7fc8a9" stroke="#3e7d62" stroke-width="3"/><rect x="38" y="168" width="16" height="26" rx="6" fill="#33415c"/><rect x="66" y="168" width="16" height="26" rx="6" fill="#33415c"/></svg>');
 
-/* ---------- rüya ve gün bağlantısı (cihaz içinde) ---------- */
+/* ---------- rüya ve gün bağlantısı (cihaz içinde) ----------
+   Ad kelime başından aranır ("Hüseyin", "Hüseyin'le" sayılır). Rüyada tam ad geçiyorsa ("Hüseyin Yılmaz")
+   sadece o kişi sayılır; aynı ilk adı taşıyan diğerleri o rüyada sayılmaz. Takma adlar da aranır. */
+function adGecer(metin, ad){   // ad kelime başında; arkasından sadece Türkçe ek gelebilir (Efe'yle, Efeyle ✓ · Efendi ✗)
+  if(!ad || ad.length < 2) return false;
+  var k = ad.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  var ek = "(?:['’]\\p{L}*|y?l[ae]|y?[ıiuü]n?|n[ıiuü]n|y?[ae]|n[ae]|[dt][ae]n?|nd[ae]n?|l[ae]r(?:[ıiuü]n?|[dt][ae]n?|[ae])?|c[ıiuü]ğ?[ıiuü]?m|s[ıiuü]|y[ıiuü]n?)?";
+  try{ return new RegExp("(^|[^\\p{L}\\p{N}])" + k + ek + "(?![\\p{L}\\p{N}])", "u").test(metin); }catch(e){ return metin.indexOf(ad) >= 0; }
+}
+function kisiGecer(o, metin, hepsi){
+  var tam = kucuk(o.ad).trim().replace(/\s+/g, " "); if(tam.length < 2) return false;
+  if(adGecer(metin, tam)) return true;
+  if((o.takma || []).some(function(t){ return adGecer(metin, kucuk(t).trim()); })) return true;
+  var ilk = tam.split(" ")[0]; if(ilk === tam || ilk.length < 2 || !adGecer(metin, ilk)) return false;
+  // aynı ilk adlı başka biri tam adıyla geçiyorsa bu rüya onun
+  return !(hepsi || []).some(function(z){ if(z === o || z.id === o.id) return false; var zt = kucuk(z.ad).trim().replace(/\s+/g, " "); return zt !== ilk && zt.split(" ")[0] === ilk && adGecer(metin, zt); });
+}
 function bag(o){
   var a = kucuk(o.ad).trim(), an = o.anilar || [];
   var iyi = an.filter(function(z){ return z.iyi; }).length, kotu = an.length - iyi;
   if(a.length < 2) return Promise.resolve({ ruya:null, ort:null, bugun:null, iyi:iyi, kotu:kotu });
-  var bu = isoGun(Date.now()).slice(0, 7);
+  var bu = isoGun(Date.now()).slice(0, 7), hepsi = (dunya && dunya.hepsi) || (dunya && dunya.kar) || [];
   return (typeof rHazirla === "function" ? rHazirla() : Promise.resolve()).then(function(){
-    var ruya = 0; try{ tumRuyalar().forEach(function(r){ if(String(r.gun || "").indexOf(bu) === 0 && kucuk((r.baslik || "") + " " + (r.metin || "") + " " + (r.ham || "")).indexOf(a) >= 0) ruya++; }); }catch(e){}
+    var kilit = typeof kilitAcikMi === "function" && !kilitAcikMi();
+    var ruya = 0, top_ = 0, liste = [];
+    try{ tumRuyalar().forEach(function(r){ var m = kucuk((r.baslik || "") + " " + (r.metin || "") + " " + (r.ham || ""));
+      if(!kisiGecer(o, m, hepsi)) return; top_++; if(String(r.gun || "").indexOf(bu) === 0) ruya++; liste.push(r); }); }catch(e){}
+    liste.sort(function(x, y){ return String(y.gun).localeCompare(String(x.gun)); });
     var top = 0, say = 0;
-    try{ gHazir(); Object.keys(G.gunler).forEach(function(k){ var d = G.gunler[k], l = (d.anlar || []), gecti = l.some(function(z){ return kucuk(z.not).indexOf(a) >= 0; }) || (d.kapanis && kucuk(JSON.stringify(d.kapanis)).indexOf(a) >= 0);
+    try{ gHazir(); Object.keys(G.gunler).forEach(function(k){ var d = G.gunler[k], l = (d.anlar || []), gecti = l.some(function(z){ return kisiGecer(o, kucuk(z.not), hepsi); }) || (d.kapanis && kisiGecer(o, kucuk(JSON.stringify(d.kapanis)), hepsi));
       if(gecti) l.forEach(function(z){ if(z.p){ top += z.p; say++; } }); }); }catch(e){}
-    var bugun = null; try{ var d = G.gunler[isoGun(Date.now())]; if(d){ var l = (d.anlar || []).filter(function(z){ return kucuk(z.not).indexOf(a) >= 0 && z.p; }); if(l.length){ var ort = l.reduce(function(s, z){ return s + z.p; }, 0) / l.length; bugun = ort >= 7 ? "😄" : ort <= 4 ? "😔" : null; } } }catch(e){}
-    return { ruya:ruya, ort:say ? top / say : null, bugun:bugun, iyi:iyi, kotu:kotu };
+    var bugun = null; try{ var d = G.gunler[isoGun(Date.now())]; if(d){ var l = (d.anlar || []).filter(function(z){ return kisiGecer(o, kucuk(z.not), hepsi) && z.p; }); if(l.length){ var ort = l.reduce(function(s, z){ return s + z.p; }, 0) / l.length; bugun = ort >= 7 ? "😄" : ort <= 4 ? "😔" : null; } } }catch(e){}
+    return { ruya:ruya, top:top_, liste:liste, kilit:kilit, ort:say ? top / say : null, bugun:bugun, iyi:iyi, kotu:kotu };
   });
+}
+function ruyaListesi(o, l){   // karttan: adının geçtiği rüyalar
+  var y = document.getElementById("dwKartYer"); if(!y) return;
+  var ad = kucuk(o.ad).trim().split(/\s+/)[0];
+  function parca(r){ var m = String(r.metin || r.ham || ""), i = kucuk(m).indexOf(ad); if(i < 0) return m.slice(0, 90); var b = Math.max(0, i - 40); return (b ? "…" : "") + m.slice(b, i + 60) + "…"; }
+  y.innerHTML = '<div class="dwKart" id="dwKart"><div class="dwBas"><div class="bos"><h3>💭 ' + esc(o.ad || "") + ' geçen rüyalar</h3><small>' + l.length + ' rüya</small></div><button class="dwIk" id="dwKap" aria-label="Kapat">✕</button></div>' +
+    l.slice(0, 40).map(function(r){ var d = String(r.gun || ""); return '<div class="dwBag" style="margin:8px 0;text-align:left"><b>' + esc(d.split("-").reverse().join(".")) + (r.baslik ? ' · ' + esc(r.baslik) : '') + '</b><br><small>' + esc(parca(r)) + '</small></div>'; }).join("") +
+    '<button class="dwIkinci" id="dwRGeri" style="width:100%;margin-top:6px">‹ Karta dön</button></div>';
+  requestAnimationFrame(function(){ var k = document.getElementById("dwKart"); if(k) k.classList.add("ac"); }); tutamakBagla();
+  document.getElementById("dwKap").onclick = kartKapat;
+  document.getElementById("dwRGeri").onclick = function(){ kartAc(o); };
 }
 
 /* ---------- ekran ---------- */
@@ -2002,9 +2033,11 @@ function kartAc(o){
   bag(o).then(function(b){ var e = document.getElementById("dwBag"); if(!e) return;
     var s = [];
     if(b.ruya == null) s.push('💭 İsim yazınca rüya ve gün kayıtlarınla eşleşir');
-    else { s.push('💭 Bu ay ' + b.ruya + ' rüyanda geçti'); s.push(b.ort != null ? '🙂 Onu yazdığın günlerde duygun ortalama ' + b.ort.toFixed(1).replace(".", ",") + '/10' : '<small>Gün kayıtlarında henüz adı geçmiyor</small>'); }
+    else if(b.kilit) s.push('🔒 Rüyaların kilitli · kaç rüyanda geçtiğini görmek için Rüyalar sekmesinden kilidi aç');
+    else { s.push(b.top ? '<a href="#" id="dwRL" style="color:inherit">💭 Bu ay ' + b.ruya + ' · toplam ' + b.top + ' rüyanda geçti ›</a>' : '💭 Henüz hiçbir rüyanda geçmedi'); s.push(b.ort != null ? '🙂 Onu yazdığın günlerde duygun ortalama ' + b.ort.toFixed(1).replace(".", ",") + '/10' : '<small>Gün kayıtlarında henüz adı geçmiyor</small>'); }
     if(b.iyi || b.kotu) s.push('😊 ' + b.iyi + ' iyi · 😕 ' + b.kotu + ' kötü anı');
-    e.innerHTML = s.join("<br>"); });
+    e.innerHTML = s.join("<br>");
+    var rl = document.getElementById("dwRL"); if(rl) rl.onclick = function(ev){ ev.preventDefault(); ruyaListesi(o, b.liste); }; });
 }
 
 function rotaAdi(o, i){ var l = o.rotalar, z = l[i], n = 0; for(var j = 0; j <= i; j++) if(l[j].tip === z.tip) n++; return (z.tip === "alan" ? "⭕ Alan " : "〰️ Yol ") + n; }
@@ -2130,7 +2163,7 @@ function duzenle(o){
     '<div class="dwResB"><button class="dwIkinci" id="dwResSec">🖼 Resim seç</button><button class="dwIkinci" id="dwGeriAl" disabled>↩ Geri al</button></div><input type="file" id="dwDosya" accept="image/*" hidden>' +
     '<details class="dwRehber"' + (img ? '' : ' open') + '><summary>📸 Karakter resmini nasıl yapacağım?</summary><ol><li>Aşağıdaki talimatı <b>kopyala</b>.</li><li><b>Gemini</b>\'yi aç, kendi (ya da arkadaşının) fotoğrafını ekle, talimatı yapıştırıp gönder.</li><li>Çıkan resmi telefonuna <b>indir</b>.</li><li>Buraya dön, <b>🖼 Resim seç</b> ile yükle. Arka planı ben silerim; iz kalırsa üstüne dokun.</li></ol>' +
     '<div class="dwPrompt" id="dwPrompt">' + esc(PROMPT) + '</div><div class="dwResB"><button class="dwIkinci" id="dwKopya">📋 Talimatı kopyala</button><a class="dwIkinci" href="https://gemini.google.com/app" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;box-sizing:border-box">✨ Gemini\'yi aç</a></div></details>' +
-    alan("dwAd", "Adı", o.ad, ORNEK_AD[Math.floor(Math.random() * ORNEK_AD.length)]) + alan("dwYak", "Yakınlığınız", o.yakinlik, "Yakın arkadaş") + alan("dwYer", "Nerede yaşıyor", o.yer, "Manisa") +
+    alan("dwAd", "Adı", o.ad, ORNEK_AD[Math.floor(Math.random() * ORNEK_AD.length)]) + alan("dwTak", "Takma adları (virgülle, isteğe bağlı)", (o.takma || []).join(", "), "Hüso, Hüsocan") + alan("dwYak", "Yakınlığınız", o.yakinlik, "Yakın arkadaş") + alan("dwYer", "Nerede yaşıyor", o.yer, "Manisa") +
     '<label for="dwTan">Tanıtım · nerede tanıştınız</label><textarea id="dwTan" maxlength="400" placeholder="Lisede tanıştık…">' + esc(o.tanit || "") + '</textarea>' +
     alan("dwSev", "Sevdiğim özellikleri (virgülle)", (o.sev || []).join(", "), "Güler yüzlü, esprili") + alan("dwDik", "Dikkat ettiğim özellikleri (virgülle)", (o.dikkat || []).join(", "), "Geç uyur, dağınık") +
     alan("dwIc", "Favori içecek", o.icecek, "Soğuk latte") + alan("dwYe", "Favori yemek", o.yemek, "Mantı") +
@@ -2172,7 +2205,9 @@ function duzenle(o){
     function liste(id){ return document.getElementById(id).value.split(",").map(function(s){ return s.trim(); }).filter(Boolean).slice(0, 12); }
     var v = { id:o.id, t:o.t || Date.now(), ad:document.getElementById("dwAd").value.trim(), yakinlik:document.getElementById("dwYak").value.trim(), yer:document.getElementById("dwYer").value.trim(), tanit:document.getElementById("dwTan").value.trim(),
       sev:liste("dwSev"), dikkat:liste("dwDik"), icecek:document.getElementById("dwIc").value.trim(), yemek:document.getElementById("dwYe").value.trim(),
-      etiket:[].map.call(document.querySelectorAll("#dwEtk button.on"), function(b){ return b.getAttribute("data-e"); }), hv:2, img:img, anilar:o.anilar || [], iliski:o.iliski || [], rotalar:o.rotalar || [], ev:o.ev, is:o.is, okul:o.okul };
+      etiket:[].map.call(document.querySelectorAll("#dwEtk button.on"), function(b){ return b.getAttribute("data-e"); }), hv:2, img:img, anilar:o.anilar || [], iliski:o.iliski || [], rotalar:o.rotalar || [], ev:o.ev, is:o.is, okul:o.okul,
+      takma:document.getElementById("dwTak").value.split(",").map(function(x){ return x.trim(); }).filter(function(x){ return x.length > 1; }).slice(0, 6), kus:o.kus, uzakta:o.uzakta };
+    if(!v.takma.length) delete v.takma; if(!v.kus) delete v.kus; if(!v.uzakta) delete v.uzakta;
     var b = this; b.disabled = true; b.textContent = "Kaydediliyor…";
     karakterKaydet(v).then(function(){
       var k;
