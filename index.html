@@ -442,7 +442,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 63;
+var SURUM = 64;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -1621,6 +1621,7 @@ function ruyaDetay(id){
   sayfa.innerHTML = '<h3>'+p[0]+' '+esc(x.baslik || "İsimsiz rüya")+'</h3><p>'+gunUzun(gun)+' · '+p[1]+mod+'</p>'+
     ((x.etiket || []).length ? '<div class="etiketS">'+x.etiket.map(function(e){ return '<span>'+esc(R_ETAD[e] || e)+'</span>'; }).join("")+'</div>' : '')+
     '<div class="ruyaMetin" id="rMetinK">'+(esc(x.metin) || '<span style="color:var(--soluk)">Yazı yok.</span>')+'</div>'+
+    ((x.foto || []).length ? '<div class="fotoIzg" id="rDetFoto" style="margin-top:12px">'+x.foto.map(function(f, i){ return '<div class="fotoK"><img data-fid="'+f+'" data-fi="'+i+'" alt=""></div>'; }).join("")+'</div>' : '')+
     (x.metin ? dinleHtml("rDinle", "Rüyamı dinle") : '')+
     (x.ham && x.ham !== x.metin ? '<details class="bilgiK"><summary>Orijinal notum</summary><div class="ruyaMetin" style="font-size:14px">'+esc(x.ham)+'</div><button class="ikinci" id="hamDuz" style="margin-top:8px">✏️ Orijinali düzenle</button></details>' : '')+
     '<div id="yorumKutu">'+yorumHtml(x, gun)+'</div>'+
@@ -1631,6 +1632,7 @@ function ruyaDetay(id){
   var sb = document.getElementById("rSil"), onay = false;
   sb.onclick = function(){ ruyaCope(id); kapat(); ruyaCiz(); toast("🗑 Çöp kutusuna taşındı (Ayarlar)"); };
   yorumBagla(id, gun);
+  var rdf = document.getElementById("rDetFoto"); if(rdf){ fotoYukleGoster(rdf); rdf.querySelectorAll("img").forEach(function(im){ im.onclick = function(){ fotoBak(x.foto.slice(), +im.getAttribute("data-fi")); }; }); }
   var hd = document.getElementById("hamDuz"); if(hd) hd.onclick = function(){ geriEkle(function(){ ruyaDetay(id); }); hamDuzenle(id); };
   dinleBagla("rDinle", function(){ return x.baslik ? x.baslik+"." : ""; }, "rMetinK");
   document.getElementById("rPay").onclick = function(){ geriEkle(function(){ ruyaDetay(id); }); ruyaPaylas(id); };
@@ -1926,6 +1928,8 @@ function onizle(t){
 }
 function ruyaBitir(t, obj){
   obj = Object.assign({ gordu:true, puan:t.puan, etiket:t.etiket || [] }, obj);
+  if((t.foto || []).length) obj.foto = t.foto.slice(0, RUYA_FOTO_MAX);
+  if(t.id && rAcik[t.id]) (rAcik[t.id].foto || []).forEach(function(f){ if((t.foto || []).indexOf(f) < 0) fotoSil(f); });   // düzenlerken çıkarılanlar silinir
   Object.keys(rAcik).filter(function(id){ return id !== t.id && R.kayit[id] && !R.kayit[id].sil && R.kayit[id].gun === t.gun && rAcik[id] && rAcik[id].gordu === false; }).forEach(ruyaSil);
   ruyaKaydet(t.id || null, t.gun, obj).then(function(){ taslakSil(); kapat(); rGor.y = +t.gun.slice(0,4); rGor.m = +t.gun.slice(5,7) - 1; ruyaCiz(); toast("Rüya kaydedildi 🌙"); });
 }
@@ -1938,6 +1942,8 @@ function ruyaForm(x){
     '<input class="baslikIn" id="fBas" maxlength="80" placeholder="Başlık (isteğe bağlı)" value="'+esc(t.baslik || "")+'">'+
     '<textarea class="yaziAlan" id="fMetin" placeholder="Ne gördün? Aklında kalan her şeyi yaz. Yazdıkların anında taslak olarak saklanır.">'+esc(t.metin || "")+'</textarea>'+
     '<p class="taslakNot" id="fNot">'+(t.metin ? '✓ Taslak kayıtlı' : '')+'</p>'+
+    '<div class="fotoAlan"><p class="etk2" style="margin:4px 0 8px">📷 Fotoğraflar <span style="color:var(--soluk);font-weight:400" id="rfSay"></span></p><div class="fotoIzg" id="rfIzg"></div><div class="ikiBtn" id="rfBtn"><button class="ikinci" id="rfGal">🖼 Galeriden seç</button><button class="ikinci" id="rfKam">📷 Fotoğraf çek</button></div>'+
+    '<input type="file" id="rfGalIn" accept="image/*" multiple hidden><input type="file" id="rfKamIn" accept="image/*" capture="environment" hidden></div>'+
     '<button class="ana aiBtn" id="fHikaye">✨ Hikâyeleştir</button>'+
     '<div class="ikiBtn"><button class="ikinci" id="fOzet">📝 Kısa özet</button><button class="ikinci" id="fKaydet">Olduğu gibi kaydet</button></div>'+
     '<button class="ikinci" id="fImla" style="font-size:13.5px">✏️ Sadece yazım hatalarını düzelt</button>'+
@@ -1955,12 +1961,33 @@ function ruyaForm(x){
     if(t.metin.trim().length < 3){ toast("Önce birkaç kelime yaz"); return; }
     t.metin = t.metin.trim(); aiBaslat(t, gorev);
   }
+  /* rüya fotoğrafları (en fazla 10): şifreli, Gün'deki anı fotoğraflarıyla aynı yolla saklanır */
+  t.foto = (t.foto || []).slice(); t.yeniFoto = (t.yeniFoto || []).slice(); var rfIs = 0;
+  function rfCiz(){
+    var z = document.getElementById("rfIzg"); if(!z) return;
+    z.innerHTML = t.foto.map(function(f, i){ return '<div class="fotoK"><img data-fid="'+f+'" alt=""><button data-fx="'+i+'" aria-label="Kaldır">✕</button></div>'; }).join("")+(rfIs ? '<div class="fotoK bekle">⏳</div>' : '');
+    document.getElementById("rfBtn").style.display = t.foto.length + rfIs >= RUYA_FOTO_MAX ? "none" : "";
+    document.getElementById("rfSay").textContent = t.foto.length ? "("+t.foto.length+"/"+RUYA_FOTO_MAX+")" : "(isteğe bağlı, en fazla "+RUYA_FOTO_MAX+")";
+    z.querySelectorAll("[data-fx]").forEach(function(b){ b.onclick = function(){ var i = +b.getAttribute("data-fx"), f = t.foto[i]; t.foto.splice(i, 1); var j = t.yeniFoto.indexOf(f); if(j >= 0){ t.yeniFoto.splice(j, 1); fotoSil(f); } taslakYaz(t); rfCiz(); }; });
+    z.querySelectorAll("img[data-fid]").forEach(function(im, i){ im.onclick = function(){ fotoBak(t.foto.slice(), i); }; });
+    fotoYukleGoster(z);
+  }
+  function rfEkle(dosyalar){
+    var l = [].slice.call(dosyalar || []), bos = RUYA_FOTO_MAX - t.foto.length - rfIs;
+    if(l.length > bos){ toast("En fazla "+RUYA_FOTO_MAX+" fotoğraf eklenebilir"); l = l.slice(0, Math.max(0, bos)); }
+    l.forEach(function(d){ rfIs++; rfCiz();
+      fotoKaydet(d).then(function(fid){ t.foto.push(fid); t.yeniFoto.push(fid); taslakYaz(t); }).catch(function(e){ toast(e && e.message === "anahtar" ? "Fotoğraf için önce rüya kilidini aç" : "Bu fotoğraf eklenemedi"); }).then(function(){ rfIs--; rfCiz(); }); });
+  }
+  var rgi = document.getElementById("rfGalIn"), rki = document.getElementById("rfKamIn");
+  document.getElementById("rfGal").onclick = function(){ rgi.click(); }; document.getElementById("rfKam").onclick = function(){ rki.click(); };
+  rgi.onchange = function(){ rfEkle(rgi.files); rgi.value = ""; }; rki.onchange = function(){ rfEkle(rki.files); rki.value = ""; };
+  rfCiz();
   document.getElementById("fHikaye").onclick = function(){ ai("hikaye"); };
   document.getElementById("fOzet").onclick = function(){ ai("ozet"); };
   document.getElementById("fImla").onclick = function(){ ai("imla"); };
   document.getElementById("fKaydet").onclick = function(){ oku_(); if(!t.puan){ toast("Önce rüyanı puanla 🙂"); return; } ruyaBitir(t, { baslik:t.baslik.trim(), metin:t.metin.trim(), ham:"", mod:"ham" }); };
   var vb = document.getElementById("fVaz"), vo = false;
-  vb.onclick = function(){ oku_(); if(!vo && t.metin.trim().length > 0){ vo = true; vb.textContent = "Yazdıkların silinecek, emin misin?"; vb.style.color = "var(--kirmizi)"; return; } taslakSil(); kapat(); taslakKutuCiz(); };
+  vb.onclick = function(){ oku_(); if(!vo && t.metin.trim().length > 0){ vo = true; vb.textContent = "Yazdıkların silinecek, emin misin?"; vb.style.color = "var(--kirmizi)"; return; } (t.yeniFoto || []).forEach(fotoSil); taslakSil(); kapat(); taslakKutuCiz(); };
 }
 /* ---------- geri tuşu / hareketi: her zaman son adımı geri alır ---------- */
 var geriYigin = [], guardVar = false, sonSekme = 1;
@@ -3083,7 +3110,7 @@ new MutationObserver(function(){ document.querySelectorAll("textarea.yaziAlan:no
   .observe(document.body, { childList:true, subtree:true });
 
 /* ---------- günlük fotoğrafları: küçültülür, şifrelenir, buluta öyle gider ---------- */
-var FOTO_MAX = 4, fotoUrl = {};
+var FOTO_MAX = 4, RUYA_FOTO_MAX = 10, fotoUrl = {};
 function fotoSikistir(dosya){
   return new Promise(function(ok, no){
     var u = URL.createObjectURL(dosya), im = new Image();
@@ -3260,7 +3287,7 @@ function copGeriAl(o){
 function copKaliciSil(o){
   var t = Date.now();
   if(o.tur==="gece"){ veri.geceler = veri.geceler.filter(function(g){ return g.id !== o.id; }); veri.silinen[o.id] = t; yaz(); ciz(); }
-  else if(o.tur==="ruya") ruyaSil(o.id);
+  else if(o.tur==="ruya"){ ((rAcik[o.id] || {}).foto || []).forEach(fotoSil); ruyaSil(o.id); }
   else if(o.tur==="an") gunGuncelle(o.gk, function(x){ x.anlar = x.anlar.filter(function(a){ return a.id !== o.id; }); x.sil = x.sil || {}; x.sil[o.id] = t; });
   else if(o.tur==="kapanis") gunGuncelle(o.gk, function(x){ x.kapanis = { yok:true, d:t }; });
   else if(o.tur==="bdt") gunGuncelle(o.gk, function(x){ x.kayitlar = (x.kayitlar || []).filter(function(a){ return a.id !== o.id; }); x.sil = x.sil || {}; x.sil[o.id] = t; });
