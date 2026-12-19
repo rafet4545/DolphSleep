@@ -442,7 +442,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 64;
+var SURUM = 65;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -648,9 +648,11 @@ function uyurgezer(komut){
 /* Uyurgezer sabah bilgisi: kayıtlar Uyurgezer'de durur, DolphSleep sadece "kaç konuşma" bilgisini gösterir */
 function uyurBilgi(){ try{ return JSON.parse(localStorage.getItem("dolphsleep.uyurBilgi") || "null"); }catch(e){ return null; } }
 function uyurDinle(){ if(!/Android/i.test(navigator.userAgent)){ toast("Uyurgezer sadece Android'de"); return; } location.href = "intent://kayitlar#Intent;scheme=uyurgezer;package=com.rafet.uyurgezer;end"; }
+var UYUR_TUR = [["🗣","konuşma"],["😴","horlama"],["🤧","öksürük"],["😂","gülme"],["💨","nefes"],["🔊","başka ses"]];
+function uyurOzet(b){ if(!b || !b.tur) return b && b.n ? b.n + " ses" : ""; return b.tur.map(function(x, i){ return x ? x + " " + UYUR_TUR[i][1] : ""; }).filter(Boolean).join(", "); }
 function uyurSayfa(b){
   b = b || uyurBilgi(); var n = b ? b.n : 0;
-  sayfa.innerHTML = '<div class="sonuc"><div class="b">' + (n ? '🎙' : '😴') + '</div><h3>' + (n ? 'Bu gece ' + n + ' konuşma yakalandı' : 'Bu gece konuşma yakalanmadı') + '</h3><p>' + (n ? 'Kayıtlar Uyurgezer\'de duruyor, sadece senin telefonunda.' : 'Sessiz bir geceydi.') + '</p></div>' +
+  sayfa.innerHTML = '<div class="sonuc"><div class="b">' + (n ? '🎙' : '😴') + '</div><h3>' + (n ? 'Bu gece ' + n + ' ses yakalandı' : 'Bu gece ses yakalanmadı') + '</h3>' + (n && b.tur ? '<div class="etiketS" style="justify-content:center;margin:8px 0">' + b.tur.map(function(x, i){ return x ? '<span>' + UYUR_TUR[i][0] + ' ' + x + ' ' + UYUR_TUR[i][1] + '</span>' : ''; }).join("") + '</div>' : '') + '<p>' + (n ? 'Kayıtlar Uyurgezer\'de duruyor, sadece senin telefonunda.' : 'Sessiz bir geceydi.') + '</p></div>' +
     (n ? '<button class="ana" id="uyDin">🎧 Uyurgezer\'de dinle</button>' : '') + '<button class="ikinci" id="uyRuya">💭 Rüya gördün mü? Kaydet</button><button class="ikinci" id="tm">Kapat</button>';
   ac();
   document.getElementById("tm").onclick = kapat;
@@ -661,14 +663,15 @@ function uyurKutuCiz(){
   var k = document.getElementById("uyurKutu"); if(!k) return;
   var b = uyurBilgi();
   if(!b || !b.n || Date.now() - b.t > 36 * 3600e3 || (typeof babaanneMi === "function" && babaanneMi())){ k.innerHTML = ""; return; }
-  k.innerHTML = '<button class="ikinci" id="uyurAc" style="margin-top:10px">🎙 Bu gece ' + b.n + ' konuşma · Uyurgezer\'de dinle</button>';
+  k.innerHTML = '<button class="ikinci" id="uyurAc" style="margin-top:10px">🎙 Bu gece ' + uyurOzet(b) + ' · Uyurgezer\'de dinle</button>';
   document.getElementById("uyurAc").onclick = uyurDinle;
 }
 function uyurGeldiKontrol(){   // Uyurgezer kaydı durdurup bilgiyle geri gönderince (?uyurgezer=sonuc&n=3)
   var q; try{ q = new URLSearchParams(location.search); }catch(e){ return; }
   if(q.get("uyurgezer") !== "sonuc") return;
   var b = { n:Math.max(0, +q.get("n") || 0), g:q.get("g") || "", t:Date.now() };
-  q.delete("uyurgezer"); q.delete("n"); q.delete("g");
+  if(q.get("k") !== null) b.tur = ["k","h","o","l","b","d"].map(function(x){ return Math.max(0, +q.get(x) || 0); });   // konuşma, horlama, öksürük, gülme, nefes, başka
+  ["uyurgezer","n","g","k","h","o","l","b","d"].forEach(function(x){ q.delete(x); });
   try{ history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); }catch(e){}
   try{ localStorage.setItem("dolphsleep.uyurgezer", "1"); localStorage.setItem("dolphsleep.uyurBilgi", JSON.stringify(b)); }catch(e){}
   var dene = 0, bak = function(){
