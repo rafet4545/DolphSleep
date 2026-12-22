@@ -8,9 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="DolphSleep">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js" crossorigin>
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js" crossorigin>
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js" crossorigin>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -442,7 +440,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 66;
+var SURUM = 67;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -891,15 +889,17 @@ var FB_CONFIG = {
   appId: "1:569319434740:web:0ba5c2ac4a569afdecf1a1"
 };
 var FB_DB_ID = "(default)", FB_SURUM = "10.14.1", FBS = null, fbSoz = null, kullanici = null, bulutDurum = "kapali", bulutHata = "";
+/* bağlantı sonsuza kadar beklemez: süre dolunca hata verir, uygulama telefondaki son verilerle çalışır */
+function zamanAsimi(p, ms){ return new Promise(function(ok, no){ var t = setTimeout(function(){ no(new Error("zaman")); }, ms); p.then(function(v){ clearTimeout(t); ok(v); }, function(e){ clearTimeout(t); no(e); }); }); }
 function fbYukle(){
   if(fbSoz) return fbSoz;
   var b = "https://www.gstatic.com/firebasejs/"+FB_SURUM+"/";
-  fbSoz = Promise.all([import(b+"firebase-app.js"), import(b+"firebase-auth.js"), import(b+"firebase-firestore.js")]).then(function(m){
+  fbSoz = zamanAsimi(Promise.all([import(b+"firebase-app.js"), import(b+"firebase-auth.js"), import(b+"firebase-firestore.js")]), 15000).then(function(m){
     var app = m[0].initializeApp(FB_CONFIG), A = m[1], F = m[2];
     FBS = { A:A, F:F, auth:A.getAuth(app), db:F.getFirestore(app) };
     try{ FBS.auth.languageCode = "tr"; }catch(e){}
     A.getRedirectResult(FBS.auth).catch(function(e){ girisHata(e); });
-    A.onAuthStateChanged(FBS.auth, function(u){ authHazir = true; kullanici = u || null; if(!u){ try{ localStorage.removeItem("dolphsleep.girdi"); }catch(e){} } if(u && veri.uid && veri.uid !== u.uid){ veri = bosVeri(); yaz(false); } if(u){ veri.uid = u.uid; } girisKapisi(); bbAuthKontrol(); if(u){ try{ localStorage.setItem("dolphsleep.girdi", "1"); }catch(e){} if(document.getElementById("gGir")) kapat(); bulutBasla(); } else { bulutDurum = "kapali"; } ciz(); });
+    A.onAuthStateChanged(FBS.auth, function(u){ authHazir = true; baglantiYok = false; clearTimeout(authZaman); kullanici = u || null; if(!u){ try{ localStorage.removeItem("dolphsleep.girdi"); }catch(e){} } if(u && veri.uid && veri.uid !== u.uid){ veri = bosVeri(); yaz(false); } if(u){ veri.uid = u.uid; } girisKapisi(); bbAuthKontrol(); if(u){ try{ localStorage.setItem("dolphsleep.girdi", "1"); }catch(e){} if(document.getElementById("gGir")) kapat(); bulutBasla(); } else { bulutDurum = "kapali"; } ciz(); });
     return FBS;
   });
   fbSoz.catch(function(){ fbSoz = null; });
@@ -938,9 +938,9 @@ function girisKapisi(){
   else if(kullanici || (!authHazir && dahaOnceGirdi())){ g.hidden = true; }
   else {
     g.hidden = false;
-    var bekle = !authHazir && !baglantiYok;
-    btn.hidden = bekle || baglantiYok; ep.hidden = bekle || baglantiYok;
-    d.textContent = baglantiYok ? "Bağlanamadı. İnternetini kontrol edip sayfayı yenile." : bekle ? "Yükleniyor…" : "";
+    btn.hidden = false; ep.hidden = false;
+    d.innerHTML = baglantiYok ? '📴 Bağlanamadı. İnternetini kontrol et. <button class="kucuk" id="girisTekrar">Tekrar dene</button>' : "";
+    var gt = document.getElementById("girisTekrar"); if(gt) gt.onclick = fbBaslat;
   }
   document.getElementById("adminBtn").hidden = !adminMi();
   if(window.kapiKontrol) kapiKontrol();
@@ -1119,7 +1119,7 @@ function bulutBasla(){
   if(hesapSiliniyor || !kullanici || !FBS) return;
   bulutDurum = "yukleniyor"; hesapCiz();
   var uid = kullanici.uid;
-  anahtarHazir().then(function(){ return FBS.F.getDoc(bulutRef()); }).then(function(s){
+  anahtarHazir().then(function(){ return zamanAsimi(FBS.F.getDoc(bulutRef()), 20000); }).then(function(s){
     if(!kullanici || kullanici.uid !== uid) return;
     var b = s.exists() ? (s.data() || {}) : {};
     var pr = (b.profilT || 0) > (veri.profilT || 0) ? b.profil : veri.profil, prT = Math.max(b.profilT || 0, veri.profilT || 0);
@@ -1268,7 +1268,17 @@ function bulutHataYaz(e){ bulutHata = (e && e.code) || String(e); bulutDurum = /
 document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="visible"){ ciz(); if(kullanici && FBS && bulutDurum!=="izin") bulutBasla(); } });
 kurKapiCiz();
 girisKapisi();
-fbYukle().catch(function(){ baglantiYok = true; girisKapisi(); });
+var authZaman = null;
+function fbBaslat(){
+  baglantiYok = false; girisKapisi();
+  fbYukle().then(function(){
+    clearTimeout(authZaman);
+    if(!authHazir) authZaman = setTimeout(function(){ if(!authHazir){ baglantiYok = true; girisKapisi(); baglantiUyar(); } }, 12000);
+  }).catch(function(){ baglantiYok = true; girisKapisi(); baglantiUyar(); });
+}
+function baglantiUyar(){ if(dahaOnceGirdi()){ bulutDurum = "hata"; bulutHata = "Bağlantı yok"; hesapCiz(); toast("📴 İnternet yok · telefondaki son kayıtların gösteriliyor, bağlanınca eşitlenir"); } }
+window.addEventListener("online", function(){ if(!authHazir || !FBS) fbBaslat(); else if(kullanici) bulutBasla(); });
+requestAnimationFrame(function(){ setTimeout(fbBaslat, 30); });   // ağır kütüphaneler ilk ekran çizildikten sonra
 
 /* ---------- saat, yıldızlar, SW ---------- */
 function saatCiz(){ document.getElementById("saat").textContent = hm(Date.now()); }
@@ -1489,6 +1499,7 @@ function ozelSenk(){
   }).catch(ozelHata);
 }
 var ozelYuklendi = false;
+if(dahaOnceGirdi() && veri.uid) try{ anahtarHazir(); }catch(e){}   // rüya anahtarı telefondan hemen (Firebase beklenmez)
 
 /* ---------- yapay zekâ (Gemini, Worker üzerinden) ---------- */
 function aiIste(gorev, v, sinyal){
@@ -2372,6 +2383,7 @@ function gizlilikSayfa(){ sayfa.innerHTML = '<h3>📄 Gizlilik ve KVKK</h3><div 
 
 /* ---------- giriş kapısı: gizlilik onayı + zorunlu şifre ---------- */
 var kapiDurum = "";
+function kapiGectiMi(){ try{ return localStorage.getItem("dolphsleep.kapiGecti") === (kullanici ? kullanici.uid : veri.uid); }catch(e){ return false; } }
 function kapiKontrol(){
   var k = document.getElementById("kapi"); if(!k) return;
   var d;
@@ -2382,6 +2394,8 @@ function kapiKontrol(){
   else if(!KRIPTO.key) d = anahtarYuklendi ? "gir" : "bekle";
   else if(!veri.hedef && bulutBirlesti && !babaanneMi()) d = "hedef";
   else d = "";
+  if(d === "bekle" && kapiGectiMi()) d = "";   // son veriler telefonda; arka planda gelenler ekranı sessizce günceller
+  if(d === "" && kullanici) try{ localStorage.setItem("dolphsleep.kapiGecti", kullanici.uid); }catch(e){}
   if(d === kapiDurum && (d !== "bekle")) return;
   kapiDurum = d;
   k.hidden = !d; if(!d){ k.innerHTML = ""; return; }
