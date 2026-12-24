@@ -207,6 +207,7 @@ function haritaKur(sehir){
   }
   var parca = {};   // ekranda görünenleri hızlı bulmak için 12x12 kare gruplar
   nesne.forEach(function(n){ var key = Math.floor(n.x / 12) + "," + Math.floor(n.y / 12); (parca[key] || (parca[key] = [])).push(n); });
+  arkaIsaretle(z);
   return { z:z, nesne:nesne, binalar:binalar, sahalar:sahalar, lambalar:lambalar, parca:parca };
 }
 
@@ -320,9 +321,11 @@ function karakterYukle(){
         if(d.id === belgeAd("_sehir")){ if(dunya && o.binalar){ if(!o.v && AKTIF === "ana"){ sehirGoc(o); dunya.sehir = o; haritaYenile(); sehirKaydet(); } else { dunya.sehir = o; haritaYenile(); } } return null; }
         o.id = d.id; return o; });
     }));
-  }).then(function(l){ return l.filter(Boolean).sort(function(a, b){ return (a.t || 0) - (b.t || 0); }); });
+  }).then(function(l){ l = l.filter(Boolean); SAKLI = l.filter(function(o){ return o.sakli; });   // saklı karakterler hiçbir dünyada yok
+    return l.filter(function(o){ return !o.sakli; }).sort(function(a, b){ return (a.t || 0) - (b.t || 0); }); });
 }
-var KAYIT_ALAN = ["id", "t", "ad", "yakinlik", "yer", "tanit", "sev", "dikkat", "icecek", "yemek", "etiket", "img", "anilar", "iliski", "ev", "is", "okul", "hv", "uzakta", "kus", "takma"];
+var SAKLI = [];
+var KAYIT_ALAN = ["id", "t", "ad", "yakinlik", "yer", "tanit", "sev", "dikkat", "icecek", "yemek", "etiket", "img", "anilar", "iliski", "ev", "is", "okul", "hv", "uzakta", "kus", "takma", "sakli"];
 var DALAN = ["ev", "is", "okul", "rotalar"];
 function rotaTemiz(l){ return (l || []).map(function(z){ var q = { tip:z.tip, n:z.n }; if(z.bas != null){ q.bas = z.bas; q.bit = z.bit; } return q; }); }
 function karakterKaydet(o){
@@ -553,7 +556,9 @@ function bulutGecis(ortada, sesAd){
   var b = document.getElementById("bulutGecis");
   if(!b){ b = document.createElement("div"); b.id = "bulutGecis"; b.innerHTML = '<div class="bg sol">' + bulutSvg("sol") + '</div><div class="bg sag">' + bulutSvg("sag") + '</div>'; document.body.appendChild(b); }
   b.classList.remove("kapali"); void b.offsetWidth; b.classList.add("kapali");
-  setTimeout(function(){ try{ ortada(); }catch(e){ console.error(e); } setTimeout(function(){ b.classList.remove("kapali"); }, 120); }, 480);
+  bulutGecis.n = (bulutGecis.n || 0) + 1;
+  setTimeout(function(){ var p; try{ p = ortada(); }catch(e){ console.error(e); }
+    Promise.resolve(p).catch(function(){}).then(function(){ setTimeout(function(){ bulutGecis.n--; if(!bulutGecis.n) b.classList.remove("kapali"); }, 120); }); }, 480);
 }
 
 /* ---------- sesler + gerçek hava (sadece Dolph World açıkken) ---------- */
@@ -620,19 +625,24 @@ function havaCiz(x, c, t){   // yağmur / kar (ekran üstünde)
 
 /* ---------- aç / kapat ---------- */
 function ac(){
-  if(dunya) return;
-  if(!kullanici){
-    var bekliyor = typeof authHazir !== "undefined" && !authHazir && typeof dahaOnceGirdi === "function" && dahaOnceGirdi();
-    if(bekliyor){   // hesap arka planda açılıyor: uyarı yerine bekle, açılınca dünyaya gir
-      if(ac.bekle) return; toast("☁️ Hesabın açılıyor…"); var n = 0;
-      ac.bekle = setInterval(function(){ n++; if(kullanici || authHazir || n > 75){ clearInterval(ac.bekle); ac.bekle = null; if(kullanici) ac(); else toast("Önce giriş yap"); } }, 200);
-      return; }
-    toast("Önce giriş yap"); return; }
+  if(dunya || ac.aciliyor || document.getElementById("dunya")) return;   // art arda basınca iki dünya açılmasın
+  var bekliyor = !kullanici && typeof authHazir !== "undefined" && !authHazir && typeof dahaOnceGirdi === "function" && dahaOnceGirdi();
+  if(!kullanici && !bekliyor){ toast("Önce giriş yap"); return; }
   if(kilitli() && !KRIPTO.key){ toast("Önce rüya şifrenle kilidi aç"); return; }
+  ac.aciliyor = true;
   css(); spriteHazirla(); sesHazirla();
-  bulutGecis(acIcerik, "bulut_giris");
+  bulutGecis(function(){
+    // hesap arka planda bağlanıyorsa bulutlar kapalıyken bekle, yazı çıkarma
+    return new Promise(function(ok){ var n = 0; (function b(){ if(kullanici || (typeof authHazir !== "undefined" && authHazir) || n++ > 60) return ok(); setTimeout(b, 150); })(); }).then(function(){
+      ac.aciliyor = false;
+      if(!kullanici){ toast("📴 Hesaba bağlanılamadı, internetini kontrol et"); return; }
+      if(dunya || document.getElementById("dunya")) return;
+      acIcerik();
+    });
+  }, "bulut_giris");
 }
 function acIcerik(){
+    [].forEach.call(document.querySelectorAll("#dunya"), function(e){ e.remove(); });   // eskiden kalmış katman olmasın
     dunyaAyarla();
     var el = document.createElement("div"); el.id = "dunya";
     el.innerHTML = '<canvas id="dwTuval"></canvas><div class="dwUst"><button class="dwEv" id="dwGeri" aria-label="Ana ekrana dön">' + window.evIkonSvg() + '</button><div style="display:flex;gap:8px"><button class="dwBtn" id="dwDunyalar" aria-label="Dünyalar">🌍</button><button class="dwBtn" id="dwInsa">🛠 Şehri düzenle</button><button class="dwBtn" id="dwEkle">＋ Ekle</button></div></div><div id="dwKartYer"></div>';
@@ -671,7 +681,7 @@ function geriKur(){
   });
 }
 function kapat(){
-  if(!dunya) return;
+  if(!dunya || geriKur.kapaniyor || kapat.cikiyor) return;
   if(history.state && history.state.dw){ geriKur.kapaniyor = true; history.back(); return; }
   gercekKapat();
 }
@@ -680,22 +690,37 @@ function sok(){   // dünyayı kapat (geçiş efekti olmadan)
   cancelAnimationFrame(dunya.raf); window.removeEventListener("resize", boyut); dunya.el.remove(); dunya = null;
 }
 function gercekKapat(){
-  if(!dunya) return; durumKaydet(true); wkKaydetHemen();
-  muzikDur(); bulutGecis(sok, "bulut_cikis");
+  if(!dunya || kapat.cikiyor) return; durumKaydet(true); wkKaydetHemen(); kapat.cikiyor = true;
+  muzikDur(); bulutGecis(function(){ kapat.cikiyor = false; sok(); }, "bulut_cikis");
 }
 function wkKaydetHemen(){ if(wkZ){ clearTimeout(wkZ); wkZ = null; if(dunya && !anaHarita()){ var k = {}; dunya.kar.forEach(function(o){ var q = {}; ["ev", "is", "okul"].forEach(function(a){ if(o[a] !== undefined) q[a] = o[a]; }); q.rotalar = rotaTemiz(o.rotalar); k[o.id] = q; }); belgeYaz("_wk_" + AKTIF, { k:k }).catch(function(){}); } } }
 function dunyaGec(id){
-  if(!dunya || id === AKTIF) return; durumKaydet(true); wkKaydetHemen(); kartKapat(); if(dunya.insa) insaBitir();
+  if(!dunya || id === AKTIF || dunyaGec.g) return; durumKaydet(true); wkKaydetHemen(); kartKapat(); if(dunya.insa) insaBitir();
   AKTIF = id; try{ localStorage.setItem("dolphsleep.aktifDunya", id); }catch(e){}
-  bulutGecis(function(){ sok(); acIcerik(); toast(dunyaAdi(id)); }, "bulut_giris");
+  dunyaGec.g = true; bulutGecis(function(){ dunyaGec.g = false; sok(); acIcerik(); toast(dunyaAdi(id)); }, "bulut_giris");
 }
-function boyut(){ if(!dunya) return; var c = document.getElementById("dwTuval"), d = Math.min(2, window.devicePixelRatio || 1); c.width = innerWidth * d; c.height = innerHeight * d; dunya.dpr = d; }
+function boyut(){ if(!dunya) return; var c = dunya.el.querySelector("#dwTuval"), d = Math.min(2, window.devicePixelRatio || 1); c.width = innerWidth * d; c.height = innerHeight * d; dunya.dpr = d; }
+
+/* v71: yüksek binanın ekranda örttüğü arka kareler geçilmez (kimse evin arkasında kaybolmasın) */
+var BOY = { ev:50, kafe:50, villa:58, apartman:112, market:58, gym:58, banka:62, kokorec:44, lise:72, hastane:92, universite:84, fabrika:72, kampus:84, kapi:52, yuva:40 };
+function binaBoy(b){ return (BOY[b.tur] || (b.bilgi ? 30 : 58)) + ((b.kat || 1) === 2 ? 26 : 0); }
+function arkaIsaretle(z){
+  var ayak = new Map();
+  for(var ty = K0; ty < K1; ty++) for(var tx = K0; tx < K1; tx++){ var d = z[ty][tx].dolu; if(d && d.tur && !d.duz && d.tur !== "tarla"){ var l = ayak.get(d); if(!l) ayak.set(d, l = []); l.push([tx, ty]); } }
+  ayak.forEach(function(l, b){
+    var n = Math.ceil(binaBoy(b) / 16), mS = 1e9, dA = 1e9, dB = -1e9;
+    l.forEach(function(p){ mS = Math.min(mS, p[0] + p[1]); dA = Math.min(dA, p[0] - p[1]); dB = Math.max(dB, p[0] - p[1]); });
+    for(var sm = mS - n; sm < mS; sm++) for(var dd = dA; dd <= dB; dd++){ if((sm + dd) & 1) continue;
+      var x = (sm + dd) / 2, y = (sm - dd) / 2; if(!z[y] || !z[y][x]) continue; var c = z[y][x]; if(!c.dolu && c.t !== "su" && c.t !== "bos") c.arka = b; }
+  });
+}
+function arkadaMi(o){ var r = dunya.h.z[Math.floor(o.y)]; var c = r && r[Math.floor(o.x)]; return !!(c && c.arka); }
 
 /* ---------- karakterler ---------- */
 function bosYer(x, y){
   if(uzak(x, y) > dunya.r - .8) return false;
   var tx = Math.floor(x), ty = Math.floor(y); if(tx < K0 || ty < K0 || tx >= K1 || ty >= K1) return false;
-  var k = dunya.h.z[ty][tx]; return k.t !== "su" && k.t !== "bos" && !k.dolu;
+  var k = dunya.h.z[ty][tx]; return k.t !== "su" && k.t !== "bos" && !k.dolu && !k.arka;
 }
 function rastgeleYer(x0, y0, yar, yedek){
   for(var i = 0; i < 40; i++){ var x = x0 + (Math.random() * 2 - 1) * yar, y = y0 + (Math.random() * 2 - 1) * yar; if(bosYer(x, y)) return { x:x, y:y }; }
@@ -801,13 +826,13 @@ function durumBul(o){
   return null;
 }
 /* kareler üzerinden kısa yol (engelleri dolaşır) */
-function yolBul(x0, y0, x1, y1){
+function yolBul(x0, y0, x1, y1, arkaOlur){
   var sx = Math.floor(x0), sy = Math.floor(y0), hx = Math.floor(x1), hy = Math.floor(y1), z = dunya.h.z, lim = dunya.r - .3;
-  function gec(tx, ty){ if(tx < K0 || ty < K0 || tx >= K1 || ty >= K1) return false; if(tx === hx && ty === hy) return true; var k = z[ty][tx]; return k.t !== "su" && k.t !== "bos" && !k.dolu && uzak(tx + .5, ty + .5) < lim; }
+  function gec(tx, ty){ if(tx < K0 || ty < K0 || tx >= K1 || ty >= K1) return false; if(tx === hx && ty === hy) return true; var k = z[ty][tx]; return k.t !== "su" && k.t !== "bos" && !k.dolu && (arkaOlur || !k.arka) && uzak(tx + .5, ty + .5) < lim; }
   var once = {}, kuyruk = [[sx, sy]], bas = 0; once[sx + "," + sy] = null;
   while(bas < kuyruk.length && bas < 25000){ var c = kuyruk[bas++]; if(c[0] === hx && c[1] === hy) break;
     [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function(d){ var nx = c[0] + d[0], ny = c[1] + d[1], key = nx + "," + ny; if(key in once || !gec(nx, ny)) return; once[key] = c; kuyruk.push([nx, ny]); }); }
-  if(!((hx + "," + hy) in once)) return [[x1, y1]];
+  if(!((hx + "," + hy) in once)) return arkaOlur ? [[x1, y1]] : yolBul(x0, y0, x1, y1, true);   // arkadan başka yol yoksa mecburen geçer
   var l = [], k2 = [hx, hy]; while(k2){ l.unshift([k2[0] + .5, k2[1] + .5]); k2 = once[k2[0] + "," + k2[1]]; }
   l.shift(); l[l.length - 1] = [x1, y1]; return l.length ? l : [[x1, y1]];
 }
@@ -923,7 +948,7 @@ function iyelik(ad){
   ad = String(ad || ""); var ses = ad.toLocaleLowerCase("tr").match(/[aeıioöuü]/g), son = ses ? ses[ses.length - 1] : "e", ek = { a:"ın", ı:"ın", e:"in", i:"in", o:"un", u:"un", ö:"ün", ü:"ün" }[son];
   return ad + "'" + (/[aeıioöuü]$/i.test(ad) ? "n" : "") + ek;
 }
-function evAdi(b){ var l = sahipler(b).map(function(o){ return o.ad || "İsimsiz"; }); if(!l.length) return "Boş ev"; return (l.length > 1 ? l.slice(0, -1).join(", ") + " & " + iyelik(l[l.length - 1]) : iyelik(l[0])) + " evi"; }
+function evAdi(b){ var l = sahipler(b).map(function(o){ return o.ad || "İsimsiz"; }); if(!l.length) return SAKLI.some(function(o){ return o.ev === b.k; }) ? "Sahipsiz ev" : "Boş ev"; return (l.length > 1 ? l.slice(0, -1).join(", ") + " & " + iyelik(l[l.length - 1]) : iyelik(l[0])) + " evi"; }
 
 /* boşta küçük hareketler: zıpla, arkasını dön */
 function bosta(o){
@@ -1697,13 +1722,27 @@ function ozetKur(){
   dunya.h.binalar.forEach(function(b){ for(var yy = b.y; yy < b.y + b.h; yy++) for(var xx = b.x; xx < b.x + b.w; xx++) kare(xx, yy, OZET_B[b.tur] || "#888"); });
   return c;
 }
+function tonla(h, f){ var n = parseInt(h.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return "rgb(" + Math.round(Math.min(255, r * f)) + "," + Math.round(Math.min(255, g * f)) + "," + Math.round(Math.min(255, b * f)) + ")"; }
+var OZET_CATI = { ev:"#b5533c", villa:"#a8473a", kafe:"#8f2f2a", market:"#1f6e40", kokorec:"#7f241b" };
+function ozetBinalar(x){   // uzaktan: binalar küçük 3B blok olarak (düz kare değil)
+  var l = (dunya.h.binalar || []).filter(function(b){ return !b.duz && b.tur !== "tarla" && b.tur !== "golet"; })
+    .map(function(b){ var W = b.yon % 2 ? b.h : b.w, H = b.yon % 2 ? b.w : b.h; return { b:b, W:W, H:H, d:b.x + b.y + W + H }; })
+    .sort(function(a, c){ return a.d - c.d; });
+  l.forEach(function(q){
+    var b = q.b, n = izo(b.x, b.y), e = izo(b.x + q.W, b.y), s = izo(b.x + q.W, b.y + q.H), w = izo(b.x, b.y + q.H), h = binaBoy(b) * .85, c = OZET_B[b.tur] || "#9aa0a8";
+    function yuz(a, renk){ x.fillStyle = renk; x.beginPath(); x.moveTo(a[0][0], a[0][1]); for(var i = 1; i < a.length; i++) x.lineTo(a[i][0], a[i][1]); x.closePath(); x.fill(); }
+    yuz([[w.x, w.y], [s.x, s.y], [s.x, s.y - h], [w.x, w.y - h]], tonla(c, .72));
+    yuz([[s.x, s.y], [e.x, e.y], [e.x, e.y - h], [s.x, s.y - h]], tonla(c, .88));
+    yuz([[n.x, n.y - h], [e.x, e.y - h], [s.x, s.y - h], [w.x, w.y - h]], OZET_CATI[b.tur] ? OZET_CATI[b.tur] : tonla(c, 1.12));
+  });
+}
 function ozetRotalar(x, t){
   if(dunya.cizim){ var c = dunya.cizim; (c.o.rotalar || []).forEach(function(z){ rotaGoster(x, z, t, false, true); }); if(c.n.length > 1) rotaGoster(x, { tip:c.tip, n:c.n }, t, true); return; }
   var o = dunya.secili; if(o && dunya.kar.indexOf(o) >= 0) (o.rotalar || []).forEach(function(z){ rotaGoster(x, z, t, z === o.rota, z !== o.rota); });
 }
 function ozetCiz(x, k, d, c, alfa){
   if(!dunya.ozet) dunya.ozet = ozetKur();
-  x.save(); x.globalAlpha = alfa; x.imageSmoothingEnabled = k.z * d * OZ < 1.6; x.drawImage(dunya.ozet, dunya.ozet.ozx, dunya.ozet.ozy, dunya.ozet.width * OZ, dunya.ozet.height * OZ); x.imageSmoothingEnabled = true;
+  x.save(); x.globalAlpha = alfa; x.imageSmoothingEnabled = k.z * d * OZ < 1.6; x.drawImage(dunya.ozet, dunya.ozet.ozx, dunya.ozet.ozy, dunya.ozet.width * OZ, dunya.ozet.height * OZ); x.imageSmoothingEnabled = true; ozetBinalar(x);
   dunya.kar.forEach(function(o){ if(o.icerde) return; var p = izo(o.x, o.y), r = 5 / k.z; x.fillStyle = "#ffd666"; x.strokeStyle = "#141a3d"; x.lineWidth = 2 / k.z; x.beginPath(); x.arc(p.x, p.y - r, r, 0, 7); x.fill(); x.stroke();
     if(o.ad && k.z > .09){ x.font = "bold " + (11 / k.z) + "px system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "bottom"; x.lineWidth = 3 / k.z; x.strokeStyle = "rgba(20,26,60,.8)"; x.strokeText(o.ad, p.x, p.y - r * 2.4); x.fillStyle = "#fff"; x.fillText(o.ad, p.x, p.y - r * 2.4); } });
   x.restore();
@@ -1746,7 +1785,7 @@ function cizDongu(now){
   karsilasma(); topGuncelle(dt); (dunya.hayvanlar || []).forEach(function(a){ hayvanGuncelle(a, dt, t); });
   kenarKaydir(dt);
   if(dunya.kamHedef){ var kh = dunya.kamHedef, f = 1 - Math.pow(.004, dt); dunya.kam.x += (kh.x - dunya.kam.x) * f; dunya.kam.y += (kh.y - dunya.kam.y) * f; kameraSinir(); if(Math.abs(kh.x - dunya.kam.x) + Math.abs(kh.y - dunya.kam.y) < 1) dunya.kamHedef = null; }
-  var c = document.getElementById("dwTuval"), x = c.getContext("2d"), k = dunya.kam, d = dunya.dpr || 1;
+  var c = dunya.el.querySelector("#dwTuval"), x = c.getContext("2d"), k = dunya.kam, d = dunya.dpr || 1;
   var kar = karanlik(); dunya.isik = [];
   x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = kar > .25 ? "#0f1533" : SIS; x.fillRect(0, 0, c.width, c.height);
   if(kar > .25){ for(var yi = 0; yi < 90; yi++){ var sxx = hash(yi, 1, 31) * c.width, syy = hash(yi, 2, 31) * c.height, par = .4 + .6 * Math.abs(Math.sin(t * (.5 + hash(yi, 3, 31)) + yi)); x.fillStyle = "rgba(255,255,255," + (par * kar) + ")"; x.fillRect(sxx, syy, 1.6 * d, 1.6 * d); } }
@@ -1782,6 +1821,7 @@ function cizDongu(now){
   hedefCiz(x, t, true);
   seciliCiz(x, t, true);
   hayaletCiz(x, t);
+  dunya.kar.forEach(function(o){ if(o.icerde || !arkadaMi(o)) return; x.save(); x.globalAlpha = .45; try{ karakterCiz(x, o, t); }catch(e){} x.restore(); });
   if(dunya.insa) neonSecim(x, t, true);
   sisCiz(x, v);
   if(k.z < .46) ozetCiz(x, k, d, c, (.46 - k.z) / .1);   // yumuşak geçiş
@@ -1813,7 +1853,7 @@ function karakterBul(sx, sy){
   return null;
 }
 function olaylar(){
-  var c = document.getElementById("dwTuval"), P = dunya.pt;
+  var c = dunya.el.querySelector("#dwTuval"), P = dunya.pt;
   c.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   c.addEventListener("pointerdown", function(e){
     if(SES.ctx && SES.ctx.state !== "running") SES.ctx.resume().catch(function(){});
@@ -2169,7 +2209,7 @@ function duzenle(o){
     alan("dwSev", "Sevdiğim özellikleri (virgülle)", (o.sev || []).join(", "), "Güler yüzlü, esprili") + alan("dwDik", "Dikkat ettiğim özellikleri (virgülle)", (o.dikkat || []).join(", "), "Geç uyur, dağınık") +
     alan("dwIc", "Favori içecek", o.icecek, "Soğuk latte") + alan("dwYe", "Favori yemek", o.yemek, "Mantı") +
     '<label>Etiketler</label><div class="dwSec" id="dwEtk">' + ETIKET.map(function(e){ return '<button type="button" data-e="' + e[0] + '" class="' + ((o.etiket || []).indexOf(e[0]) >= 0 ? "on" : "") + '">' + e[1] + '</button>'; }).join("") + '</div>' +
-    '<button class="dwAna" id="dwKay">Kaydet</button>' + (yeni ? '' : '<button class="dwIkinci" id="dwSil">🗑 Karakteri sil</button>') + '</div>';
+    '<button class="dwAna" id="dwKay">Kaydet</button>' + (yeni ? '' : '<button class="dwIkinci" id="dwSakla">🙈 Sakla · hiçbir dünyada görünmesin</button><button class="dwIkinci" id="dwSil">🗑 Karakteri sil</button>') + '</div>';
   requestAnimationFrame(function(){ var k = document.getElementById("dwKart"); if(k) k.classList.add("ac"); });
   tutamakBagla();
   document.getElementById("dwKap").onclick = kartKapat;
@@ -2198,6 +2238,11 @@ function duzenle(o){
     function eski(){ var ta = document.createElement("textarea"); ta.value = PROMPT; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); oldu(); }catch(e){ toast("Kopyalanamadı, uzun basıp seç"); } ta.remove(); } };
   document.getElementById("dwResSec").onclick = function(){ document.getElementById("dwDosya").click(); };
   document.getElementById("dwDosya").onchange = function(){ var f = this.files && this.files[0]; if(!f) return; dosyaOku(f).then(function(u){ return isHazirla(u, true); }).catch(function(){ not.textContent = "Resim açılamadı"; }); };
+  var sk = document.getElementById("dwSakla"); if(sk) sk.onclick = function(){
+    if(!sk.dataset.emin){ sk.dataset.emin = "1"; sk.textContent = "Emin misin? Saklanınca hiçbir dünyada ve listede çıkmaz"; return; }
+    o.sakli = 1; sk.disabled = true;
+    karakterKaydet(o).then(function(){ dunya.kar = dunya.kar.filter(function(k){ return k.id !== o.id; }); SAKLI.push(o); if(dunya.hepsi) dunya.hepsi = dunya.hepsi.filter(function(k){ return k.id !== o.id; });
+      if(dunya.secili === o) dunya.secili = null; kartKapat(); toast("🙈 Saklandı"); }).catch(function(){ o.sakli = 0; sk.disabled = false; toast("Kaydedilemedi"); }); };
   var sb = document.getElementById("dwSil"); if(sb) sb.onclick = function(){
     if(!sb.dataset.emin){ sb.dataset.emin = "1"; sb.textContent = "Emin misin? Tekrar bas"; return; }
     karakterSil(o.id).then(function(){ dunya.kar = dunya.kar.filter(function(k){ return k.id !== o.id; });
@@ -2207,7 +2252,7 @@ function duzenle(o){
     var v = { id:o.id, t:o.t || Date.now(), ad:document.getElementById("dwAd").value.trim(), yakinlik:document.getElementById("dwYak").value.trim(), yer:document.getElementById("dwYer").value.trim(), tanit:document.getElementById("dwTan").value.trim(),
       sev:liste("dwSev"), dikkat:liste("dwDik"), icecek:document.getElementById("dwIc").value.trim(), yemek:document.getElementById("dwYe").value.trim(),
       etiket:[].map.call(document.querySelectorAll("#dwEtk button.on"), function(b){ return b.getAttribute("data-e"); }), hv:2, img:img, anilar:o.anilar || [], iliski:o.iliski || [], rotalar:o.rotalar || [], ev:o.ev, is:o.is, okul:o.okul,
-      takma:document.getElementById("dwTak").value.split(",").map(function(x){ return x.trim(); }).filter(function(x){ return x.length > 1; }).slice(0, 6), kus:o.kus, uzakta:o.uzakta };
+      takma:document.getElementById("dwTak").value.split(",").map(function(x){ return x.trim(); }).filter(function(x){ return x.length > 1; }).slice(0, 6), kus:o.kus, uzakta:o.uzakta, sakli:o.sakli };
     if(!v.takma.length) delete v.takma; if(!v.kus) delete v.kus; if(!v.uzakta) delete v.uzakta;
     var b = this; b.disabled = true; b.textContent = "Kaydediliyor…";
     karakterKaydet(v).then(function(){
@@ -2335,21 +2380,41 @@ function emirFormu(o, adimlar){
 
 /* ===================== DÜNYALAR (Paket 4) ===================== */
 function dunyaBaslik(){ var b = document.getElementById("dwDunyalar"); if(b) b.textContent = AKTIF === "ana" ? "🌍" : (dunyaBul(AKTIF) || {}).tip === "kisi" ? "🏡" : "👥"; var e = document.getElementById("dwDAd"); if(!e){ e = document.createElement("div"); e.id = "dwDAd"; e.className = "dwDAd"; dunya.el.appendChild(e); } e.textContent = dunyaAdi(AKTIF); }
+function sakliListe(){
+  var y = document.getElementById("dwKartYer"); if(!y) return;
+  y.innerHTML = '<div class="dwKart ac" id="dwKart"><div class="dwBas"><div class="bos"><h3>🙈 Saklananlar</h3><small>Hiçbir dünyada ve listede görünmezler</small></div><button class="dwIk" id="dwKap" aria-label="Kapat">✕</button></div><div class="dwAniL">' +
+    SAKLI.map(function(o){ return '<div style="border-left:3px solid rgba(255,255,255,.2)"><span>' + esc(o.ad || "İsimsiz") + '</span><button data-geri="' + esc(o.id) + '" style="font-size:13px;color:#ffe08a">Geri getir</button></div>'; }).join("") +
+    '</div><button class="dwIkinci" id="dwRGeri" style="width:100%;margin-top:6px">‹ Dünyalar</button></div>';
+  tutamakBagla(); document.getElementById("dwKap").onclick = kartKapat; document.getElementById("dwRGeri").onclick = dunyaMenu;
+  [].forEach.call(y.querySelectorAll("button[data-geri]"), function(b){ b.onclick = function(){
+    var o = SAKLI.filter(function(q){ return q.id === b.getAttribute("data-geri"); })[0]; if(!o) return; b.disabled = true; delete o.sakli;
+    karakterKaydet(o).then(function(){ SAKLI = SAKLI.filter(function(q){ return q !== o; }); toast("Geri geldi · dünyayı yeniden açınca görünür"); sakliListe(); }).catch(function(){ o.sakli = 1; b.disabled = false; toast("Kaydedilemedi"); }); }; });
+}
+function dunyaSil(id){
+  var eski = DUNYALAR; DUNYALAR = (DUNYALAR || []).filter(function(q){ return q.id !== id; });
+  dunyalarKaydet().then(function(){ ["_sehir_", "_durum_", "_hayvanlar_", "_wk_"].forEach(function(p){ FBS.F.deleteDoc(altRef("dunya", p === "_wk_" ? "_wk_" + id : p + id)).catch(function(){}); }); toast("🗑 Dünya silindi"); if(AKTIF === id) dunyaGec("ana"); else dunyaMenu(); })
+    .catch(function(){ DUNYALAR = eski; toast("Silinemedi, internetini kontrol et"); });
+}
 function dunyaMenu(){
   var y = document.getElementById("dwKartYer"); if(!y) return; dunya.secili = null;
   var l = [{ id:"ana" }, { id:"ters" }].concat(DUNYALAR || []);
   y.innerHTML = '<div class="dwKart" id="dwKart"><div class="dwBas"><div class="bos"><h3>Dünyalar</h3><small>Şu an: ' + esc(dunyaAdi(AKTIF)) + '</small></div><button class="dwIk" id="dwKap" aria-label="Kapat">✕</button></div><div class="dwAniL">' +
-    l.map(function(w){ var uy = w.id === "ana" ? "Herkes" : w.id === "ters" ? (dunya.kusSay || 0) + " küs · karanlık yansıma" : (w.uyeler || []).length + " kişi"; return '<div style="border-left:3px solid ' + (w.id === AKTIF ? "#ffd666" : "rgba(255,255,255,.2)") + '"><span><b>' + esc(dunyaAdi(w.id)) + '</b><small>' + esc(uy) + '</small></span>' + (w.id === AKTIF ? '<small style="align-self:center">buradasın</small>' : '<button data-git="' + esc(w.id) + '" style="font-size:13px;color:#ffe08a">Git ›</button>') + (w.id !== "ana" && w.id !== "ters" ? '<button data-duz="' + esc(w.id) + '" aria-label="Düzenle">✏️</button>' : '') + '</div>'; }).join("") +
-    '</div><div class="dwAniB"><button id="dwYK">＋ 🏡 Karakter dünyası</button><button id="dwYG">＋ 👥 Grup dünyası</button></div></div>';
+    l.map(function(w){ var uy = w.id === "ana" ? "Herkes" : w.id === "ters" ? (dunya.kusSay || 0) + " küs · karanlık yansıma" : (w.uyeler || []).length + " kişi"; return '<div style="border-left:3px solid ' + (w.id === AKTIF ? "#ffd666" : "rgba(255,255,255,.2)") + '"><span><b>' + esc(dunyaAdi(w.id)) + '</b><small>' + esc(uy) + '</small></span>' + (w.id === AKTIF ? '<small style="align-self:center">buradasın</small>' : '<button data-git="' + esc(w.id) + '" style="font-size:13px;color:#ffe08a">Git ›</button>') + (w.id !== "ana" && w.id !== "ters" ? '<button data-duz="' + esc(w.id) + '" aria-label="Düzenle">✏️</button><button data-wsil="' + esc(w.id) + '" aria-label="Sil">🗑</button>' : '') + '</div>'; }).join("") +
+    '</div><div class="dwAniB"><button id="dwYK">＋ 🏡 Karakter dünyası</button><button id="dwYG">＋ 👥 Grup dünyası</button></div>' +
+    (SAKLI.length ? '<button class="dwIkinci" id="dwSakliL" style="width:100%;margin-top:6px;opacity:.6;font-size:12.5px">🙈 Saklananlar</button>' : '') + '</div>';
   requestAnimationFrame(function(){ var k = document.getElementById("dwKart"); if(k) k.classList.add("ac"); }); tutamakBagla();
   document.getElementById("dwKap").onclick = kartKapat;
   [].forEach.call(y.querySelectorAll("button[data-git]"), function(b){ b.onclick = function(){ dunyaGec(b.getAttribute("data-git")); }; });
   [].forEach.call(y.querySelectorAll("button[data-duz]"), function(b){ b.onclick = function(){ dunyaFormu(dunyaBul(b.getAttribute("data-duz"))); }; });
+  [].forEach.call(y.querySelectorAll("button[data-wsil]"), function(b){ b.onclick = function(){
+    if(!b.dataset.emin){ b.dataset.emin = "1"; b.textContent = "Sil?"; b.style.color = "#ff8a5c"; titre(15); return; }
+    b.disabled = true; dunyaSil(b.getAttribute("data-wsil")); }; });
   document.getElementById("dwYK").onclick = function(){ dunyaFormu(null, "kisi"); };
+  var sl = document.getElementById("dwSakliL"); if(sl) sl.onclick = sakliListe;
   document.getElementById("dwYG").onclick = function(){ dunyaFormu(null, "grup"); };
 }
 function tumKarakterler(){   // tüm dünyalardaki karakterler (menüde seçmek için)
-  return FBS.F.getDocs(kolRef()).then(function(q){ return Promise.all(q.docs.filter(function(d){ return d.id.charAt(0) !== "_"; }).map(function(d){ var v = d.data() || {}; var oku = v.enc ? (KRIPTO.key ? coz(KRIPTO.key, v.enc).catch(function(){ return null; }) : Promise.resolve(null)) : Promise.resolve(v.acik ? JSON.parse(v.acik) : null); return oku.then(function(o){ if(o) o.id = d.id; return o; }); })); }).then(function(l){ return l.filter(Boolean); });
+  return FBS.F.getDocs(kolRef()).then(function(q){ return Promise.all(q.docs.filter(function(d){ return d.id.charAt(0) !== "_"; }).map(function(d){ var v = d.data() || {}; var oku = v.enc ? (KRIPTO.key ? coz(KRIPTO.key, v.enc).catch(function(){ return null; }) : Promise.resolve(null)) : Promise.resolve(v.acik ? JSON.parse(v.acik) : null); return oku.then(function(o){ if(o) o.id = d.id; return o; }); })); }).then(function(l){ return l.filter(function(o){ return o && !o.sakli; }); });
 }
 function dunyaFormu(w, tip){
   var y = document.getElementById("dwKartYer"), yeni = !w; w = w ? JSON.parse(JSON.stringify(w)) : { id:"w" + Date.now().toString(36), tip:tip, ad:"", uyeler:[], sahip:null, t:Date.now() };
@@ -2364,7 +2429,7 @@ function dunyaFormu(w, tip){
       [].forEach.call(y.querySelectorAll("#dwWS button"), function(b){ b.onclick = function(){ w.sahip = b.getAttribute("data-k"); if((w.uyeler || []).indexOf(w.sahip) < 0) w.uyeler = (w.uyeler || []).concat([w.sahip]); ciz(); }; });
       [].forEach.call(y.querySelectorAll("#dwWU button"), function(b){ b.onclick = function(){ var id = b.getAttribute("data-k"), i = w.uyeler.indexOf(id); if(i >= 0) w.uyeler.splice(i, 1); else w.uyeler.push(id); b.classList.toggle("on"); }; });
       var sl = document.getElementById("dwWSil"); if(sl) sl.onclick = function(){ if(!sl.dataset.emin){ sl.dataset.emin = "1"; sl.textContent = "Emin misin? Bu dünyanın şehri silinir"; return; }
-        DUNYALAR = (DUNYALAR || []).filter(function(q){ return q.id !== w.id; }); dunyalarKaydet().then(function(){ ["_sehir_", "_durum_", "_hayvanlar_", "_wk_"].forEach(function(p){ FBS.F.deleteDoc(altRef("dunya", p === "_wk_" ? "_wk_" + w.id : p + w.id)).catch(function(){}); }); toast("Silindi"); if(AKTIF === w.id) dunyaGec("ana"); else dunyaMenu(); }); };
+        dunyaSil(w.id); };
       document.getElementById("dwWK").onclick = function(){
         if(w.tip === "kisi"){ if(!w.sahip){ toast("Kimin dünyası olduğunu seç"); return; } var sa = hepsi.filter(function(o){ return o.id === w.sahip; })[0]; w.ad = (sa && sa.ad ? iyelik(sa.ad) : "İsimsiz") + " dünyası"; }
         else { w.ad = document.getElementById("dwWA").value.trim() || "Grup dünyası"; }
