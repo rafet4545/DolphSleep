@@ -1686,12 +1686,13 @@ function geceKatmani(x, c, kar, d, k){
   x.globalCompositeOperation = "source-over";
 }
 
-/* ---------- uzaktan görünüm: hafif özet harita (1/8 ölçek) ---------- */
+/* ---------- uzaktan görünüm: özet harita (1/4 ölçek, büyütünce keskin çizilir) ---------- */
+var OZ = 4;
 var OZET_R = { kopru:"#a0714a", cim:"#78c466", kum:"#e6d6a2", yol:"#e3cc96", su:"#5bb2d9", tarla:"#9a6b45" }, OZET_B = { ev:"#d9825b", villa:"#e09a73", apartman:"#c2aa95", kafe:"#e05a4f", market:"#2f9e5b", gym:"#3b4252", banka:"#cfd3d6", kokorec:"#c0392b", lise:"#c9805a", hastane:"#f6f8fa", universite:"#e2d6bc", fabrika:"#8a929e", tarla:"#6b2d7a", pist:"#c8553d", futbol:"#4fa843", basket:"#d98b4a" };
 function ozetKur(){
-  var OZX = izo(K0, K1).x - 40, OZY = izo(K0, K0).y - 40, W = Math.ceil((izo(K1, K0).x + 40 - OZX) / 8), H = Math.ceil((izo(K1, K1).y + 40 - OZY) / 8), c = tuval(W, H), x = c.getContext("2d"), z = dunya.h.z;
+  var OZX = izo(K0, K1).x - 40, OZY = izo(K0, K0).y - 40, W = Math.ceil((izo(K1, K0).x + 40 - OZX) / OZ), H = Math.ceil((izo(K1, K1).y + 40 - OZY) / OZ), c = tuval(W, H), x = c.getContext("2d"), z = dunya.h.z;
   c.ozx = OZX; c.ozy = OZY;
-  function kare(tx, ty, renk){ var p = izo(tx, ty); p = { x:p.x - OZX, y:p.y - OZY }; x.fillStyle = renk; x.beginPath(); x.moveTo(p.x / 8, p.y / 8 - .6); x.lineTo((p.x + 32) / 8 + .9, (p.y + 16) / 8); x.lineTo(p.x / 8, (p.y + 32) / 8 + .6); x.lineTo((p.x - 32) / 8 - .9, (p.y + 16) / 8); x.closePath(); x.fill(); }
+  function kare(tx, ty, renk){ var p = izo(tx, ty); p = { x:p.x - OZX, y:p.y - OZY }; x.fillStyle = renk; x.beginPath(); x.moveTo(p.x / OZ, p.y / OZ - .5); x.lineTo((p.x + 32) / OZ + .7, (p.y + 16) / OZ); x.lineTo(p.x / OZ, (p.y + 32) / OZ + .5); x.lineTo((p.x - 32) / OZ - .7, (p.y + 16) / OZ); x.closePath(); x.fill(); }
   for(var ty = K0; ty < K1; ty++) for(var tx = K0; tx < K1; tx++){ var k = z[ty][tx]; if(k.t === "bos") continue; kare(tx, ty, k.deniz ? "#3b8fc4" : k.agac ? (hash(tx, ty, 2) < .55 ? "#2f7d55" : "#3f9b6b") : OZET_R[k.t] || "#78c466"); }
   dunya.h.binalar.forEach(function(b){ for(var yy = b.y; yy < b.y + b.h; yy++) for(var xx = b.x; xx < b.x + b.w; xx++) kare(xx, yy, OZET_B[b.tur] || "#888"); });
   return c;
@@ -1702,7 +1703,7 @@ function ozetRotalar(x, t){
 }
 function ozetCiz(x, k, d, c, alfa){
   if(!dunya.ozet) dunya.ozet = ozetKur();
-  x.save(); x.globalAlpha = alfa; x.imageSmoothingEnabled = true; x.drawImage(dunya.ozet, dunya.ozet.ozx, dunya.ozet.ozy, dunya.ozet.width * 8, dunya.ozet.height * 8);
+  x.save(); x.globalAlpha = alfa; x.imageSmoothingEnabled = k.z * d * OZ < 1.6; x.drawImage(dunya.ozet, dunya.ozet.ozx, dunya.ozet.ozy, dunya.ozet.width * OZ, dunya.ozet.height * OZ); x.imageSmoothingEnabled = true;
   dunya.kar.forEach(function(o){ if(o.icerde) return; var p = izo(o.x, o.y), r = 5 / k.z; x.fillStyle = "#ffd666"; x.strokeStyle = "#141a3d"; x.lineWidth = 2 / k.z; x.beginPath(); x.arc(p.x, p.y - r, r, 0, 7); x.fill(); x.stroke();
     if(o.ad && k.z > .09){ x.font = "bold " + (11 / k.z) + "px system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "bottom"; x.lineWidth = 3 / k.z; x.strokeStyle = "rgba(20,26,60,.8)"; x.strokeText(o.ad, p.x, p.y - r * 2.4); x.fillStyle = "#fff"; x.fillText(o.ad, p.x, p.y - r * 2.4); } });
   x.restore();
@@ -2034,10 +2035,10 @@ function kartAc(o){
     var s = [];
     if(b.ruya == null) s.push('💭 İsim yazınca rüya ve gün kayıtlarınla eşleşir');
     else if(b.kilit) s.push('🔒 Rüyaların kilitli · kaç rüyanda geçtiğini görmek için Rüyalar sekmesinden kilidi aç');
-    else { s.push(b.top ? '<a href="#" id="dwRL" style="color:inherit">💭 Bu ay ' + b.ruya + ' · toplam ' + b.top + ' rüyanda geçti ›</a>' : '💭 Henüz hiçbir rüyanda geçmedi'); s.push(b.ort != null ? '🙂 Onu yazdığın günlerde duygun ortalama ' + b.ort.toFixed(1).replace(".", ",") + '/10' : '<small>Gün kayıtlarında henüz adı geçmiyor</small>'); }
+    else { s.push(b.top ? '<a href="#" id="dwRuyaL" style="color:inherit">💭 Bu ay ' + b.ruya + ' · toplam ' + b.top + ' rüyanda geçti ›</a>' : '💭 Henüz hiçbir rüyanda geçmedi'); s.push(b.ort != null ? '🙂 Onu yazdığın günlerde duygun ortalama ' + b.ort.toFixed(1).replace(".", ",") + '/10' : '<small>Gün kayıtlarında henüz adı geçmiyor</small>'); }
     if(b.iyi || b.kotu) s.push('😊 ' + b.iyi + ' iyi · 😕 ' + b.kotu + ' kötü anı');
     e.innerHTML = s.join("<br>");
-    var rl = document.getElementById("dwRL"); if(rl) rl.onclick = function(ev){ ev.preventDefault(); ruyaListesi(o, b.liste); }; });
+    var rl = document.getElementById("dwRuyaL"); if(rl) rl.onclick = function(ev){ ev.preventDefault(); ruyaListesi(o, b.liste); }; });
 }
 
 function rotaAdi(o, i){ var l = o.rotalar, z = l[i], n = 0; for(var j = 0; j <= i; j++) if(l[j].tip === z.tip) n++; return (z.tip === "alan" ? "⭕ Alan " : "〰️ Yol ") + n; }

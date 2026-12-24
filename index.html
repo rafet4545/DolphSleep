@@ -442,7 +442,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 69;
+var SURUM = 70;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -1308,7 +1308,9 @@ var kaydir = document.getElementById("kaydir"), lens = document.getElementById("
 var sur = null, surBitZ = 0;   // sürükleme durumu
 function sekmeGit(i, hizli){ sonSekme = i; kaydir.scrollTo({ left:i*kaydir.clientWidth, behavior:hizli ? "auto" : "smooth" }); }
 var birak = null, birakZ = 0, sonHedef = -1;
-function titre(ms){ try{ navigator.vibrate && navigator.vibrate(ms); }catch(e){} }
+function titre(ms){ try{ if(!navigator.vibrate) return; if(navigator.userActivation && !navigator.userActivation.hasBeenActive){ titreBekle = ms; return; } navigator.vibrate(ms); }catch(e){} }
+var titreBekle = 0;   // Chrome ilk dokunuştan önce titreşime izin vermez: parmak kalkınca titret
+document.addEventListener("pointerup", function(){ if(titreBekle){ var m = titreBekle; titreBekle = 0; try{ navigator.vibrate(m); }catch(e){} } }, true);
 /* mercek içi: düğmelerin kopyası büyütülüp bükülerek gösterilir (gerçek cam etkisi) */
 var lensSira = document.getElementById("lensSira");
 lensSira.innerHTML = cubukB.map(function(b){ return '<button tabindex="-1" aria-hidden="true">' + b.innerHTML + '</button>'; }).join("");
@@ -1325,7 +1327,7 @@ function lensCiz(){
   var i = Math.max(0, Math.min(2, Math.round(ks)));
   if(i !== aktifSekme){ aktifSekme = i; sonSekme = i; cubukB.forEach(function(b, j){ b.classList.toggle("on", j===i); }); sekmeAcildi(i); }
   var h = sur ? Math.max(0, Math.min(2, Math.round(sur.k))) : -1;
-  if(h !== sonHedef){ cubukB.forEach(function(b, j){ b.classList.toggle("hedef", j===h); }); if(sur && sonHedef !== -1) titre(6); sonHedef = h; }
+  if(h !== sonHedef){ cubukB.forEach(function(b, j){ b.classList.toggle("hedef", j===h); }); if(sur && sonHedef !== -1) titre(15); sonHedef = h; }
 }
 kaydir.addEventListener("scroll", function(){ if(lensRaf) return; lensRaf = requestAnimationFrame(function(){ lensRaf = 0; lensCiz(); }); }, { passive:true });
 addEventListener("resize", function(){ sekmeGit(aktifSekme, true); });
@@ -1337,7 +1339,7 @@ cubuk.addEventListener("pointerdown", function(e){
   var parmakK = (e.clientX - sur.sol - LW/2)/LW;
   if(Math.abs(parmakK - k0) > .6){ lens.classList.add("yay"); sur.k0 = sur.k = Math.max(0, Math.min(2, parmakK)); setTimeout(function(){ lens.classList.remove("yay"); }, 250); }
   try{ cubuk.setPointerCapture(e.pointerId); }catch(_){}
-  lens.classList.add("tut"); cubuk.classList.add("tut"); titre(14); sonHedef = -1; lensCiz();
+  lens.classList.add("tut"); cubuk.classList.add("tut"); titre(25); sonHedef = -1; lensCiz();
 });
 cubuk.addEventListener("pointermove", function(e){
   if(!sur || e.pointerId !== sur.id) return;
@@ -1351,7 +1353,7 @@ function surBitir(e){
   var hedef = Math.max(0, Math.min(2, Math.round(sur.k + (Math.abs(sur.v) > .6 ? Math.sign(sur.v)*.4 : 0))));
   sur = null; birak = hedef;
   lens.classList.remove("tut"); cubuk.classList.remove("tut"); lens.classList.add("yay"); lensCiz();
-  if(hedef !== aktifSekme) titre(10);
+  if(hedef !== aktifSekme) titre(20);
   sekmeGit(hedef);
   birakZ = setTimeout(function(){ birak = null; lens.classList.remove("yay"); lensCiz(); }, 600);
 }
