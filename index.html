@@ -442,7 +442,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 73;
+var SURUM = 74;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -2623,22 +2623,31 @@ function kartDolphi(x, o, satir, L, R, W){
   x.fillStyle = g; kartYuvarlak(x, L, y, R-L, bh, 44); x.fill(); x.strokeStyle = "rgba(205,184,255,.35)"; x.lineWidth = 2; x.stroke();
   x.font = "400 40px "+KF; x.fillStyle = "#ece6ff"; satir.forEach(function(t, i){ x.fillText(t, L + 45, y + 82 + i*60); });
 }
-function kartPolaroid(x, fl, R, alt){   // sağ altta polaroid çerçeve; birden çoksa yelpaze
-  var PW = 300, PH = 350, IM = 252, aci = [-.07, .13, -.16];
-  fl = fl.slice(0, 3); var n = fl.length;
-  fl.forEach(function(im, i){
-    var a = aci[n - 1 - i], cx = R - PW/2 + 10 - (n - 1 - i) * 95, cy = alt - PH/2 - (n - 1 - i) * 18;
-    x.save(); x.translate(cx, cy); x.rotate(a);
-    x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = 30; x.shadowOffsetY = 12;
-    x.fillStyle = "#fbf8f1"; kartYuvarlak(x, -PW/2, -PH/2, PW, PH, 10); x.fill();
+function polaroidDuzen(fl, L, R){   // fotolar yan yana, üst üste binmez; her biri kendi en-boy oranında
+  fl = (fl || []).slice(0, 3); var n = fl.length; if(!n) return null;
+  var GAP = 34, KEN = 18, ALTK = 64, pw = n === 1 ? 430 : Math.floor((R - L - GAP*(n - 1)) / n);
+  var l = fl.map(function(im, i){
+    var sw = im.naturalWidth || im.width, sh = im.naturalHeight || im.height, r = Math.max(.75, Math.min(1.34, sh / sw));   // yatay 4:3 … dikey 3:4
+    var iw = pw - KEN*2, ih = Math.round(iw * r); if(n === 1 && ih > 470){ ih = 470; iw = Math.round(ih / r); }
+    return { im:im, sw:sw, sh:sh, iw:iw, ih:ih, pw:iw + KEN*2, ph:ih + KEN + ALTK, a:(n === 1 ? -.05 : (i % 2 ? .045 : -.045)) };
+  });
+  var mh = Math.max.apply(null, l.map(function(q){ return q.ph; }));
+  if(n === 1){ var q = l[0]; q.cx = R - q.pw/2 + 6; q.alt = 50; return { l:l, yer:Math.max(0, q.ph - 100) + 20 }; }
+  var x = L; l.forEach(function(q){ q.cx = x + (pw)/2; q.alt = 178 + (mh - q.ph)/2; x += pw + GAP; });
+  return { l:l, yer:mh + 40 };
+}
+function kartPolaroid(x, pd, H){
+  pd.l.forEach(function(q){
+    var cy = H - q.alt - q.ph/2;
+    x.save(); x.translate(q.cx, cy); x.rotate(q.a);
+    x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = 28; x.shadowOffsetY = 10;
+    x.fillStyle = "#fbf8f1"; kartYuvarlak(x, -q.pw/2, -q.ph/2, q.pw, q.ph, 10); x.fill();
     x.shadowColor = "transparent";
-    var sw = im.naturalWidth || im.width, sh = im.naturalHeight || im.height, k = Math.max(IM/sw, IM/sh), w = IM/k, h = IM/k;
-    x.save(); kartYuvarlak(x, -IM/2, -PH/2 + 24, IM, IM, 6); x.clip();
-    x.drawImage(im, (sw - w)/2, (sh - h)/2, w, h, -IM/2, -PH/2 + 24, IM, IM); x.restore();
-    if(i === n - 1){   // en üstteki: bant + minik kalp
-      x.fillStyle = "rgba(255,214,140,.75)"; x.save(); x.rotate(.05); x.fillRect(-55, -PH/2 - 18, 110, 36); x.restore();
-      x.font = "38px "+KF; x.textAlign = "center"; x.fillText("🌙", 0, PH/2 - 22); x.textAlign = "left";
-    }
+    var k = Math.max(q.iw/q.sw, q.ih/q.sh), w = q.iw/k, h = q.ih/k, iy = -q.ph/2 + 18;
+    x.save(); kartYuvarlak(x, -q.iw/2, iy, q.iw, q.ih, 6); x.clip();
+    x.drawImage(q.im, (q.sw - w)/2, (q.sh - h)/2, w, h, -q.iw/2, iy, q.iw, q.ih); x.restore();
+    x.fillStyle = "rgba(255,214,140,.75)"; x.save(); x.rotate(.05); x.fillRect(-Math.min(55, q.pw/5), -q.ph/2 - 16, Math.min(110, q.pw*.4), 32); x.restore();
+    x.font = "34px "+KF; x.textAlign = "center"; x.fillText("🌙", 0, q.ph/2 - 18); x.textAlign = "left";
     x.restore();
   });
 }
@@ -2648,7 +2657,7 @@ function kartCiz(o){
   var olc = document.createElement("canvas").getContext("2d");
   var bitY = kartBaslik(olc, o, L, R, HMAX, false);
   olc.font = "400 38px "+KF; var ml = kartTumSatir(olc, o.metin, R-L-80);
-  var ayri = !!(o.yorumAyri && o.yorum), fot = (o.fotolar || []).length ? 340 : 0;
+  var pdz = polaroidDuzen(o.fotolar || [], L, R), ayri = !!(o.yorumAyri && o.yorum), fot = pdz ? pdz.yer : 0;
   olc.font = "500 32px "+KF; var yl = o.yorum && !ayri ? kartTumSatir(olc, "🔮 "+o.yorum, R-L) : [];
   olc.font = "400 40px "+KF; var dl = ayri ? kartTumSatir(olc, o.yorum, R-L-90) : [];
   var yorH = yl.length ? 40 + yl.length*44 : 0, metH = ml.length ? 44 + 56 + ml.length*SAT : 0;
@@ -2685,7 +2694,7 @@ function kartCiz(o){
         y += bh;
       }
       if(sf.yorum){ y += 40 + 32; x.font = "500 32px "+KF; x.fillStyle = "#cdb8ff"; yl.forEach(function(t, i){ x.fillText(t, L, y + i*44); }); }
-      if(sf.bas && fot) kartPolaroid(x, o.fotolar, R, H - 130);
+      if(sf.bas && pdz) kartPolaroid(x, pdz, H);
       var altY = H - 150;
       if(lg){ x.save(); kartYuvarlak(x, L, altY, 84, 84, 22); x.clip(); x.drawImage(lg, L, altY, 84, 84); x.restore(); }
       x.fillStyle = "#eef0ff"; x.font = "700 38px "+KF; x.fillText("DolphSleep", L+108, altY+38);
