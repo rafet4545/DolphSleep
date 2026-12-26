@@ -442,7 +442,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 72;
+var SURUM = 73;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -760,9 +760,9 @@ function ayarAc(){
     '<div class="satir"><div class="yz">🎯 Uyku hedefim<small>'+hedefYazi()+' yat · '+saatYaz(HEDEF.kalk)+' kalk · '+sureYaz(HEDEF.sure)+'</small></div><button class="kucuk" id="hedefAc">Değiştir</button></div>'+
     '<div class="satir"><div class="yz">🔔 '+saatYaz(HEDEF.hatirlat)+' hatırlatması<small>'+(bd==="yok" ? "Bu tarayıcı bildirim desteklemiyor" : bd==="denied" ? "Bildirim izni kapalı, telefon ayarlarından aç" : "Uygulama arka plandayken çalışır. Garanti olsun diye takvime de ekle 👇")+'</small></div><button class="dugme '+(ayar.hatirlat && bd==="granted" ? "on" : "")+'" id="hatDug" aria-label="Hatırlatma"></button></div>'+
     '<div class="satir"><div class="yz">📅 Takvime her gün '+saatYaz(HEDEF.hatirlat)+' alarmı ekle<small>Telefonun takvimi her akşam kesin hatırlatır</small></div><button class="kucuk" id="takvim">Ekle</button></div>'+
-    (uyurgezerBagli() ? '<div class="satir"><div class="yz">🌙 Uyurgezer bağlı<small>Uyuyorum\'a basınca uyku konuşmaların kaydedilir</small></div><button class="kucuk" id="uyurKes">Kaldır</button></div>'+
-      '<div class="satir"><div class="yz">🎙 Uyku konuşmaların<small>Kayıtlar Uyurgezer\'de durur</small></div><button class="kucuk" id="uyurDin">Aç</button></div>' : '')+
-    '<div class="satir"><div class="yz">📳 Titreşimi dene<small>Alttaki çubukta basılı tutunca titrer. Hissetmezsen telefonu Sessiz moddan çıkar.</small></div><button class="kucuk" id="titDene">Dene</button></div>'+
+    '<div class="satir"><div class="yz">🌙 Uyurgezer<small>'+(uyurgezerBagli() ? "Açık · Uyuyorum\'a basınca uyku konuşmaların kaydedilir" : "Kapalı · açınca telefonundaki Uyurgezer uygulaması kayıt yapar")+'</small></div><button class="dugme '+(uyurgezerBagli() ? "on" : "")+'" id="uyurDug" aria-label="Uyurgezer"></button></div>'+
+    (uyurgezerBagli() ? '<div class="satir"><div class="yz">🎙 Uyku konuşmaların<small>Kayıtlar Uyurgezer\'de durur</small></div><button class="kucuk" id="uyurDin">Aç</button></div>' :
+      '<div class="satir"><div class="yz">📥 Uyurgezer yüklü değil mi?<small>Android uygulamasını indir, sonra buradan aç</small></div><button class="kucuk" id="uyurInd">İndir</button></div>')+
     '<div class="satir"><div class="yz">📲 Ana ekrana ekle<small>Uygulama gibi açılır, internetsiz de çalışır</small></div><button class="kucuk" id="anaEkran">Nasıl?</button></div>'+
     '<div class="satir"><div class="yz">📍 Hava için konumumu kullan<small>'+(ayar.konum ? "Bulunduğun yerin havası ve güneşi" : "Kapalıyken İstanbul'a göre")+'</small></div><button class="dugme '+(ayar.konum ? "on" : "")+'" id="konDug" aria-label="Konum"></button></div>'+
     (aileMail() ? '<div class="satir"><div class="yz">🛟 Yedekten geri getir<small>Aile yedeği · her gün otomatik alınır</small></div><button class="kucuk" id="yedekAc">Aç</button></div>' : '')+
@@ -780,8 +780,10 @@ function ayarAc(){
   var pa = document.getElementById("profAc"); if(pa) pa.onclick = function(){ geriEkle(ayarAc); profilSayfa(); };
   var sa = document.getElementById("sifAyar"); if(sa) sa.onclick = function(){ geriEkle(ayarAc); sifreAyarSayfa(); };
   document.getElementById("paylasB").onclick = paylas;
-  document.getElementById("titDene").onclick = function(){ if(!navigator.vibrate){ toast("Bu tarayıcı titreşimi desteklemiyor"); return; } var ok = navigator.vibrate([60, 120, 25, 120, 25]); toast(ok ? "📳 Titredi mi? Hissetmediysen telefon ayarına bak" : "Tarayıcı titreşime izin vermedi"); };
+
   var ud = document.getElementById("uyurDin"); if(ud) ud.onclick = uyurDinle;
+  var ui = document.getElementById("uyurInd"); if(ui) ui.onclick = function(){ window.open("https://github.com/rafet4545/uyurgezer/releases/latest", "_blank"); };
+  document.getElementById("uyurDug").onclick = function(){ var ac = !uyurgezerBagli(); try{ if(ac) localStorage.setItem("dolphsleep.uyurgezer", "1"); else localStorage.removeItem("dolphsleep.uyurgezer"); }catch(e){} toast(ac ? "🌙 Uyurgezer açıldı" : "Uyurgezer kapandı · kayıtların Uyurgezer\'de duruyor"); ayarAc(); };
   var uk = document.getElementById("uyurKes"); if(uk) uk.onclick = function(){ try{ localStorage.removeItem("dolphsleep.uyurgezer"); }catch(e){} toast("Uyurgezer bağlantısı kaldırıldı"); ayarAc(); };
   document.getElementById("gizB").onclick = function(){ geriEkle(ayarAc); gizlilikSayfa(); };
   var ha = document.getElementById("hsAc"); if(ha) ha.onclick = function(){ geriEkle(ayarAc); hesapSilSayfa(); };
@@ -2512,15 +2514,20 @@ function paylas(){
 }
 
 /* ---------- hesabı sil (5 onay) ---------- */
-var SIL_ONAY = ["Emin misin?", "Tüm uykuların, rüyaların ve günlerin silinecek", "Bu işlem geri alınamaz", "Gerçekten emin misin?", "Son kez: hesabımı kalıcı olarak sil"];
+var SIL_ONAY = ["Emin misin?", "Tüm uykuların silinecek", "Tüm rüyaların silinecek", "Tüm gün kayıtların silinecek", "Bu işlem geri alınamaz", "Gerçekten emin misin?",
+  "Hâlâ burada mısın?", "Rüyaların seni özleyecek", "Dolphi ağlıyor 🐬💧", "Serin sıfırlanacak 🔥", "Fotoğrafların da gidecek", "Bir bardak su iç, sonra karar ver 💧",
+  "Gerçekten, ciddi soruyorum", "Uyku istatistiklerin silinecek", "Yarısına geldin, hâlâ dönebilirsin", "Dolph World'deki şehrin yok olacak 🏙", "Karakterlerin evsiz kalacak 🏚",
+  "Geri dönüş yolu yok", "Hâlâ eminsen devam et", "Parmağın yoruldu mu? 😅", "Son 9", "Son 8", "Son 7", "Son 6", "Son 5", "Son 4", "Son 3", "Son 2",
+  "Son kez: hesabımı kalıcı olarak sil"];
 function hesapSilSayfa(){
   if(!kullanici){ toast("Önce giriş yapmalısın"); return; }
   sayfa.innerHTML = '<h3>❌ Hesabı sil</h3><p>Hesabın ve tüm kayıtların (uykular, rüyalar, gün kayıtları, profil) kalıcı olarak silinir. Bu işlem geri alınamaz.</p>'+
-    '<button class="ikinci" id="hsBtn" style="color:var(--kirmizi)">Hesabımı sil</button><button class="ana" id="tm" style="margin-top:10px">Vazgeç</button>';
+    '<div class="bilgiK" style="margin:10px 0">⚠️ Bu düğmeye <b style="color:var(--yazi)">30 kez</b> basman gerekiyor. Yanlışlıkla silinmesin diye. Delirme, kasten böyle 😅</div>'+
+    '<button class="ikinci" id="hsBtn" style="color:var(--kirmizi)">Hesabımı sil · 0/30</button><button class="ana" id="tm" style="margin-top:10px">Vazgeç</button>';
   ac(); document.getElementById("tm").onclick = kapat;
   var b = document.getElementById("hsBtn"), adim = 0;
   b.onclick = function(){
-    if(adim < SIL_ONAY.length){ b.textContent = SIL_ONAY[adim]; adim++; try{ navigator.vibrate && navigator.vibrate(20+adim*12); }catch(e){} return; }
+    /* 29 uyarı, 30. basış siler */ if(adim < SIL_ONAY.length){ b.textContent = SIL_ONAY[adim] + " · " + (adim + 1) + "/30"; adim++; if(adim === SIL_ONAY.length){ b.style.background = "var(--kirmizi)"; b.style.color = "#fff"; } try{ navigator.vibrate && navigator.vibrate(Math.min(200, 15 + adim*6)); }catch(e){} return; }
     b.disabled = true; b.textContent = "Siliniyor…"; hesapSil();
   };
 }
