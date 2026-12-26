@@ -442,7 +442,7 @@ input.baslikIn{width:100%;padding:12px 13px;border-radius:14px;border:1px solid 
 <div class="toast" id="toast"></div>
 
 <script>
-var SURUM = 71;
+var SURUM = 72;
 document.getElementById("surum").textContent = SURUM;
 var HEDEF = { yatBas: 23*60, yatSon: 23*60+30, kalk: 7*60+30, kalkTol: 15, sure: 8*60, hatirlat: 22*60+30 };
 /* kişinin kendi hedefi: veri.hedef = { yat: gece dakikası (23:00=1380, 00:30=1470), kalk: gün dakikası (07:30=450), t } */
@@ -762,6 +762,7 @@ function ayarAc(){
     '<div class="satir"><div class="yz">📅 Takvime her gün '+saatYaz(HEDEF.hatirlat)+' alarmı ekle<small>Telefonun takvimi her akşam kesin hatırlatır</small></div><button class="kucuk" id="takvim">Ekle</button></div>'+
     (uyurgezerBagli() ? '<div class="satir"><div class="yz">🌙 Uyurgezer bağlı<small>Uyuyorum\'a basınca uyku konuşmaların kaydedilir</small></div><button class="kucuk" id="uyurKes">Kaldır</button></div>'+
       '<div class="satir"><div class="yz">🎙 Uyku konuşmaların<small>Kayıtlar Uyurgezer\'de durur</small></div><button class="kucuk" id="uyurDin">Aç</button></div>' : '')+
+    '<div class="satir"><div class="yz">📳 Titreşimi dene<small>Alttaki çubukta basılı tutunca titrer. Hissetmezsen telefonu Sessiz moddan çıkar.</small></div><button class="kucuk" id="titDene">Dene</button></div>'+
     '<div class="satir"><div class="yz">📲 Ana ekrana ekle<small>Uygulama gibi açılır, internetsiz de çalışır</small></div><button class="kucuk" id="anaEkran">Nasıl?</button></div>'+
     '<div class="satir"><div class="yz">📍 Hava için konumumu kullan<small>'+(ayar.konum ? "Bulunduğun yerin havası ve güneşi" : "Kapalıyken İstanbul'a göre")+'</small></div><button class="dugme '+(ayar.konum ? "on" : "")+'" id="konDug" aria-label="Konum"></button></div>'+
     (aileMail() ? '<div class="satir"><div class="yz">🛟 Yedekten geri getir<small>Aile yedeği · her gün otomatik alınır</small></div><button class="kucuk" id="yedekAc">Aç</button></div>' : '')+
@@ -779,6 +780,7 @@ function ayarAc(){
   var pa = document.getElementById("profAc"); if(pa) pa.onclick = function(){ geriEkle(ayarAc); profilSayfa(); };
   var sa = document.getElementById("sifAyar"); if(sa) sa.onclick = function(){ geriEkle(ayarAc); sifreAyarSayfa(); };
   document.getElementById("paylasB").onclick = paylas;
+  document.getElementById("titDene").onclick = function(){ if(!navigator.vibrate){ toast("Bu tarayıcı titreşimi desteklemiyor"); return; } var ok = navigator.vibrate([60, 120, 25, 120, 25]); toast(ok ? "📳 Titredi mi? Hissetmediysen telefon ayarına bak" : "Tarayıcı titreşime izin vermedi"); };
   var ud = document.getElementById("uyurDin"); if(ud) ud.onclick = uyurDinle;
   var uk = document.getElementById("uyurKes"); if(uk) uk.onclick = function(){ try{ localStorage.removeItem("dolphsleep.uyurgezer"); }catch(e){} toast("Uyurgezer bağlantısı kaldırıldı"); ayarAc(); };
   document.getElementById("gizB").onclick = function(){ geriEkle(ayarAc); gizlilikSayfa(); };
@@ -902,7 +904,7 @@ function fbYukle(){
     FBS = { A:A, F:F, auth:A.getAuth(app), db:F.getFirestore(app) };
     try{ FBS.auth.languageCode = "tr"; }catch(e){}
     A.getRedirectResult(FBS.auth).catch(function(e){ girisHata(e); });
-    A.onAuthStateChanged(FBS.auth, function(u){ authHazir = true; baglantiYok = false; clearTimeout(authZaman); kullanici = u || null; if(!u){ try{ localStorage.removeItem("dolphsleep.girdi"); }catch(e){} } if(u && veri.uid && veri.uid !== u.uid){ veri = bosVeri(); yaz(false); } if(u){ veri.uid = u.uid; } girisKapisi(); bbAuthKontrol(); if(u){ try{ localStorage.setItem("dolphsleep.girdi", "1"); }catch(e){} if(document.getElementById("gGir")) kapat(); bulutBasla(); } else { bulutDurum = "kapali"; } ciz(); });
+    A.onAuthStateChanged(FBS.auth, function(u){ authHazir = true; baglantiYok = false; clearTimeout(authZaman); kullanici = u || null; try{ if(u) localStorage.setItem("dolphsleep.girdi", "1"); else localStorage.removeItem("dolphsleep.girdi"); }catch(e){} if(u && veri.uid && veri.uid !== u.uid){ veri = bosVeri(); yaz(false); } if(u){ veri.uid = u.uid; } girisKapisi(); bbAuthKontrol(); if(u){ try{ localStorage.setItem("dolphsleep.girdi", "1"); }catch(e){} if(document.getElementById("gGir")) kapat(); bulutBasla(); } else { bulutDurum = "kapali"; } ciz(); });
     return FBS;
   });
   fbSoz.catch(function(){ fbSoz = null; });
@@ -1525,9 +1527,9 @@ function aiIste(gorev, v, sinyal){
 }
 function aiHataYazi(e){
   var k = (e && e.message) || "";
-  return k==="anahtar-yok" ? "Yapay zekâ henüz kurulmadı (Gemini anahtarı eklenmemiş)." : k==="kota" ? "Yapay zekânın kotası doldu, biraz sonra dene." :
-    k==="engellendi" ? "Yapay zekâ bu metni işlemedi. Düzenlemeden kaydedebilirsin." : k==="giris" ? "Önce giriş yapmalısın." :
-    /fetch|network|Load failed/i.test(k) ? "İnternet yok gibi görünüyor." : "Yapay zekâ şu an cevap vermedi, tekrar dene.";
+  return k==="anahtar-yok" ? "Dolphi henüz kurulmadı (Gemini anahtarı eklenmemiş)." : k==="kota" ? "Dolphi’nin kotası doldu, biraz sonra dene." :
+    k==="engellendi" ? "Dolphi bu metni işlemedi. Düzenlemeden kaydedebilirsin." : k==="giris" ? "Önce giriş yapmalısın." :
+    /fetch|network|Load failed/i.test(k) ? "İnternet yok gibi görünüyor." : "Dolphi şu an cevap vermedi, tekrar dene.";
 }
 function dusunCiz(yazi){ sayfa.innerHTML = '<div class="dusun"><div class="top"></div>'+yazi+'</div>'; }
 
@@ -1542,7 +1544,7 @@ function ruyaCiz(){
   rHazir();
   var k = document.getElementById("ruyaIc");
   if(!R.soruldu && !kilitli()){
-    k.innerHTML = '<div class="kilitEkran"><div class="kilitI">💭</div><h3>Rüya günlüğün</h3><p>Her sabah rüyanı puanla ve anlat. Vaktin yoksa iki kelime yaz, yapay zekâ toparlasın. Takvimde hangi gün ne gördüğün saklanır.</p>'+
+    k.innerHTML = '<div class="kilitEkran"><div class="kilitI">💭</div><h3>Rüya günlüğün</h3><p>Her sabah rüyanı puanla ve anlat. Vaktin yoksa iki kelime yaz, Dolphi toparlasın. Takvimde hangi gün ne gördüğün saklanır.</p>'+
       '<p><b style="color:var(--yazi)">Rüyalarına şifre koymak ister misin?</b><br>Şifre koyarsan rüyaların telefonunda kilitlenip öyle kaydedilir. Site hacklense bile kimse okuyamaz.</p>'+
       '<button class="ana" id="rSifreKoy">🔒 Şifre koy</button><button class="ikinci" id="rSifresiz">Şifresiz devam et</button><p style="font-size:12px;margin-top:12px">Sonra istediğin zaman değiştirebilirsin.</p></div>';
     document.getElementById("rSifreKoy").onclick = function(){ sifreKoySayfa(); };
@@ -1576,7 +1578,7 @@ function ruyaAnaCiz(){
   var k = document.getElementById("ruyaIc"), l = tumRuyalar(), gorulen = l.filter(function(x){ return x.gordu; }), bugun = isoGun(Date.now());
   var bugunVar = l.some(function(x){ return x.gun === bugun; });
   var h = '<div class="baslikS">Rüyalar</div><p class="altS">'+gorulen.length+' rüya'+(kilitli() ? ' · 🔒 şifreli' : '')+'</p>'+
-    '<button class="yeniRuya" id="rYeni"><span>💭</span><span>'+(bugunVar ? 'Bir rüya daha ekle' : 'Bu sabahki rüyan')+'<small>'+(bugunVar ? 'Bugünün kaydı var ✓' : 'Puanla, anlat, istersen yapay zekâ düzenlesin')+'</small></span></button>'+
+    '<button class="yeniRuya" id="rYeni"><span>💭</span><span>'+(bugunVar ? 'Bir rüya daha ekle' : 'Bu sabahki rüyan')+'<small>'+(bugunVar ? 'Bugünün kaydı var ✓' : 'Puanla, anlat, istersen Dolphi düzenlesin')+'</small></span></button>'+
     '<div id="taslakKutu"></div>'+'<section class="kart" id="rTakvim">'+takvimHtml(l)+'</section>'+
     '<section class="kart"><h2>'+(rGor.sec ? gunUzun(rGor.sec) : donemAd()+' rüyaları')+(rGor.sec ? '<button class="kucuk" id="rSecTemiz" style="padding:6px 10px;font-size:13px">Tümü</button>' : '')+'</h2><div id="rListe"></div></section>'+
     '<div class="ust3"><button class="kucuk" id="rAyar">🔒 Şifre ayarları</button>'+(kilitli() ? '<button class="kucuk" id="rKilitle">Şimdi kilitle</button>' : '')+'</div>'+
@@ -1736,7 +1738,7 @@ function yorumHtml(x, gun){
   if(x.yorum && x.yorum.metin) return '<section class="kart yorumK"><h2>🔮 '+esc(x.yorum.baslik || "Rüyanın yorumu")+'</h2><div class="ruyaMetin" id="yMetinK" style="font-size:15px">'+esc(x.yorum.metin)+'</div>'+dinleHtml("yDinle", "Yorumu dinle")+
     (x.yorum.eski ? '<p style="font-size:12.5px;margin:10px 0 0;color:var(--sari)">⚠️ Bu yorum rüyanın önceki haline göre yapıldı. Güncel haline göre yorum için aşağıdan yeniden yorumla.</p>' : '')+
     '<p style="font-size:12px;margin:10px 0 0">Bu bir yorum, kesin anlam değil. Rüyanın ne anlattığını en iyi sen bilirsin.</p><button class="ikinci" id="yYeniden" style="margin-top:10px">🔄 Yeniden yorumla</button></section>';
-  return '<button class="bdtBtn" id="yBasla" style="margin-top:12px"><span>🔮</span><span>Rüyamı yorumla<small>Semboller, duygular ve hayatındaki olası karşılıkları</small></span><span class="ok">›</span></button>'+
+  return '<button class="bdtBtn" id="yBasla" style="margin-top:12px"><span>🔮</span><span>Dolphi’ye yorumlat<small>Semboller, duygular ve hayatındaki olası karşılıkları</small></span><span class="ok">›</span></button>'+
     (oncekiGunVar(gun) ? '<label class="yorumGun"><input type="checkbox" id="yGun" checked> Önceki günümün kayıtlarını da hesaba kat ('+gunKisa(gunEkle(gun, -1))+')</label>' : '');
 }
 function yorumBagla(id, gun){
@@ -1748,7 +1750,7 @@ function yorumYap(id, gun, gunlu){
   var x = rAcik[id]; if(!x) return;
   if(!kilitAcikMi()){ toast("Önce rüyalarının kilidini aç"); return; }
   var k = document.getElementById("yorumKutu"); if(!k) return;
-  k.innerHTML = '<section class="kart yorumK"><div class="canliUst"><span class="nokta"></span><span>🔮 Yorumluyor…</span></div><h2 id="yBas"></h2><div class="ruyaMetin" id="yMet" style="font-size:15px"></div><button class="ikinci" id="yIptal" style="margin-top:10px">✕ İptal</button></section>';
+  k.innerHTML = '<section class="kart yorumK"><div class="canliUst"><span class="nokta"></span><span>🐬 Dolphi yorumluyor…</span></div><h2 id="yBas"></h2><div class="ruyaMetin" id="yMet" style="font-size:15px"></div><button class="ikinci" id="yIptal" style="margin-top:10px">✕ İptal</button></section>';
   var ctrl = ("AbortController" in window) ? new AbortController() : null, iptal = false;
   document.getElementById("yIptal").onclick = function(){ iptal = true; if(ctrl) ctrl.abort(); k.innerHTML = yorumHtml(x, gun); yorumBagla(id, gun); };
   var ek = gunlu ? gunMetni(gunEkle(gun, -1)) : "", kap = gunlu ? gunGorunur(gunDoc(gunEkle(gun, -1))).kapanis : null;
@@ -1810,7 +1812,7 @@ function taslakKutuCiz(){
   var k = document.getElementById("taslakKutu"); if(!k) return;
   taslakOku().then(function(t){
     if(!t){ k.innerHTML = ""; return; }
-    var y = t.sonuc ? ['✨','Rüyan hazır!','Yapay zekâ yazdı, bakıp kaydet'] : t.ai ? ['⏳','Yapay zekâ rüyanı yazıyor…','Uygulamadan çıksan da devam eder'] : ['✏️','Yarım kalan rüyan var', gunKisa(t.gun)+(t.metin ? ' · "'+t.metin.slice(0, 40)+(t.metin.length > 40 ? '…' : '')+'"' : '')];
+    var y = t.sonuc ? ['✨','Rüyan hazır!','Dolphi yazdı, bakıp kaydet'] : t.ai ? ['⏳','Dolphi rüyanı yazıyor…','Uygulamadan çıksan da devam eder'] : ['✏️','Yarım kalan rüyan var', gunKisa(t.gun)+(t.metin ? ' · "'+t.metin.slice(0, 40)+(t.metin.length > 40 ? '…' : '')+'"' : '')];
     k.innerHTML = '<button class="taslakB'+(t.sonuc ? ' hazir' : '')+'" id="taslakAc"><span>'+y[0]+'</span><span><b>'+y[1]+'</b><small>'+esc(y[2])+'</small></span><span class="ok">›</span></button>';
     document.getElementById("taslakAc").onclick = function(){ taslakAc(t); };
     if(t.ai) isTakip(t);
@@ -1835,7 +1837,7 @@ function isTakip(t, ic){
         return; }
       isBitti(t, { baslik:d.baslik, metin:d.metin }); return; }
     if((d && d.durum === "hata") || Date.now() - t.ai.t > 3*6e4){
-      isTakipAktif = null; var id = t.ai.id; t.ai = null; taslakKaydetSimdi(t); isSil(id); toast(d ? aiHataYazi(new Error(d.hata)) : "Yapay zekâ cevap vermedi, tekrar dene."); taslakKutuCiz();
+      isTakipAktif = null; var id = t.ai.id; t.ai = null; taslakKaydetSimdi(t); isSil(id); toast(d ? aiHataYazi(new Error(d.hata)) : "Dolphi cevap vermedi, tekrar dene."); taslakKutuCiz();
       if(perde.classList.contains("ac") && document.getElementById("aiIptal")){ geriYigin.pop(); ruyaForm(t); }
       return;
     }
@@ -1859,7 +1861,7 @@ function hazirBildir(b){
   try{ if(!("Notification" in window) || Notification.permission !== "granted") return;
     navigator.serviceWorker.ready.then(function(r){ r.showNotification("✨ Rüyan hazır", { body:(b ? b+" · " : "")+"Bakıp kaydetmek için dokun", icon:"icon-192.png", badge:"icon-192.png", tag:"ruya-hazir" }); }); }catch(e){}
 }
-var AI_AD = { hikaye:["✨","Yapay zekâ rüyanı hikâyeleştiriyor…","✨ AI hikâyeleştirdi","✨ Rüya hikâyen"], ozet:["📝","Yapay zekâ rüyanı özetliyor…","📝 AI özetledi","📝 Kısa özet"], imla:["✏️","Yazım hataları düzeltiliyor…","✏️ AI düzeltti","✏️ Düzeltilmiş hali"] };
+var AI_AD = { hikaye:["✨","Dolphi rüyanı hikâyeleştiriyor…","✨ AI hikâyeleştirdi","✨ Rüya hikâyen"], ozet:["📝","Dolphi rüyanı özetliyor…","📝 AI özetledi","📝 Kısa özet"], imla:["✏️","Yazım hataları düzeltiliyor…","✏️ AI düzeltti","✏️ Düzeltilmiş hali"] };
 var aiKontrol = null;
 function aiAyristir(tum){
   var m = tum.match(/^\s*BA[ŞS]LIK\s*:\s*(.+?)\s*\n/i);
@@ -1896,7 +1898,7 @@ function aiBekle(t){
     var id = t.ai && t.ai.id; if(id) iptalEdilen[id] = 1; t.ai = null; taslakKaydetSimdi(t); isSil(id);
     ruyaForm(t); toast("İptal edildi, yazdıkların duruyor");
   };
-  var arkaGit = geriEkle(function(){ kapat(); taslakKutuCiz(); toast("Yapay zekâ arkada yazmaya devam ediyor ✨"); });
+  var arkaGit = geriEkle(function(){ kapat(); taslakKutuCiz(); toast("Dolphi arkada yazmaya devam ediyor ✨"); });
   document.getElementById("aiIptal").onclick = function(){ geriCikar(arkaGit); iptal(); };
   isTakip(t);
 }
@@ -1930,7 +1932,7 @@ function aiBaslat(t, gorev, deneme){
     if(zamanAsimi){
       iptalEdilen[benim] = 1; isSil(benim); t.ai = null;
       if(deneme < 1 && perde.classList.contains("ac") && document.getElementById("aiIptal")){ geriYigin.pop(); toast("Biraz yavaş, bir kez daha deniyorum…"); t.metin = ham; aiBaslat(t, gorev, 1); return; }
-      taslakKaydetSimdi(t); toast("Yapay zekâ cevap vermedi, tekrar dene.");
+      taslakKaydetSimdi(t); toast("Dolphi cevap vermedi, tekrar dene.");
       if(perde.classList.contains("ac") && document.getElementById("aiIptal")){ geriYigin.pop(); ruyaForm(t); } else taslakKutuCiz();
       return;
     }
@@ -2163,14 +2165,14 @@ function gunCiz(){
       '<section class="kart"><h2>Kayıtlar</h2>'+d.anlar.slice().reverse().map(function(a){ var p = p10(a), du = (a.duygu || []).map(function(x){ return DUY[x] ? DUY[x][1] : ''; }).join("");
         return '<div class="an"><span class="anS">'+hm(a.t)+'</span><span class="anE">'+ruh(p)[0]+'<small style="color:'+ruhRenk(p)+'">'+p+'</small></span><span class="anN'+(a.not || du ? '' : ' bosN')+'">'+(du ? '<span class="anD">'+du+'</span>' : '')+(a.not ? esc(a.not) : du ? '' : ruh(p)[1])+
           ((a.foto || []).length ? '<span class="anFoto">'+a.foto.map(function(f, i){ return '<img data-fid="'+f+'" data-fl="'+a.foto.join(",")+'" data-fi="'+i+'" alt="">'; }).join("")+'</span>' : '')+
-          (anYorumIs[a.id] ? '<span class="anAI bekle">💬 Yorumlanıyor…</span>' : a.ai && a.ai.metin ? '<span class="anAI">💬 '+esc(a.ai.metin)+'</span>' : '')+'</span><button data-ap="'+a.id+'" aria-label="Paylaş">📤</button><button data-a="'+a.id+'" aria-label="Düzenle">✎</button></div>'; }).join("")+'</section>';
+          (anYorumIs[a.id] ? '<span class="anAI bekle">🐬 Dolphi yorumluyor…</span>' : a.ai && a.ai.metin ? '<span class="anAI">🐬 '+esc(a.ai.metin)+'</span>' : '')+'</span><button data-ap="'+a.id+'" aria-label="Paylaş">📤</button><button data-a="'+a.id+'" aria-label="Düzenle">✎</button></div>'; }).join("")+'</section>';
   }
   if(d.kapanis){
     var kp = d.kapanis;
     h += '<div class="kapanisK"><h4>🌙 '+esc(kp.baslik || 'Günün özeti')+'</h4>'+(kp.analiz ? '<div class="ruyaMetin">'+esc(kp.analiz)+'</div>' : '')+
       (kp.metin ? (kp.analiz ? '<details><summary>Bugün neler yaptım</summary><div class="ruyaMetin">'+esc(kp.metin)+'</div></details>' : '<div class="ruyaMetin">'+esc(kp.metin)+'</div>') : '')+
       '<div class="ikiBtn"><button class="ikinci" id="gKapDuz">✏️ Düzenle</button>'+(kp.metin || d.anlar.length ? '<button class="ikinci" id="gKapAi">✨ '+(kp.analiz ? 'Yeniden analiz' : 'Analiz et')+'</button>' : '')+'</div></div>';
-  } else h += '<button class="kapanBtn" id="gKapat">🌙 Günü kapat<br><small style="font-weight:500;color:var(--soluk)">Bugün neler yaptın? Yapay zekâ gününü özetlesin</small></button>';
+  } else h += '<button class="kapanBtn" id="gKapat">🌙 Günü kapat<br><small style="font-weight:500;color:var(--soluk)">Bugün neler yaptın? Dolphi gününü özetlesin</small></button>';
   if(ozelDurum==="izin") h += '<div class="bilgiK">☁️ Bulut kuralı eksik: gün kayıtların şimdilik sadece bu cihazda.</div>';
   else h += '<p class="not">Gün kayıtların sadece sana açık.</p>';
   k.innerHTML = h;
@@ -2227,7 +2229,7 @@ function bdtAdim(k, a, duzen){
   else if(a === 2) g = '<p>Bu düşünce sende hangi duyguları uyandırdı? En fazla 3 tane seç, sonra her birinin şiddetini ayarla.</p><div class="cipler" id="bDuyC">'+DUYGU.map(function(x){ var on = k.duygular.some(function(y){ return y.k === x[0]; }); return '<button data-e="'+x[0]+'" class="'+(on ? 'on' : '')+'">'+x[1]+' '+x[2]+'</button>'; }).join("")+'</div><div id="bDuyS">'+k.duygular.map(function(x){ return bdtDuyguSatir(x, "once"); }).join("")+'</div>';
   else if(a === 3) g = '<p>Bir dedektif gibi bak: bu düşünce doğru mu?</p><p class="etk2">✅ Düşünceyi destekleyen kanıtlar</p><textarea class="yaziAlan" id="bL" style="min-height:80px" placeholder="Ör. Hoca iki eksik söyledi.">'+esc(k.lehine)+'</textarea><p class="etk2">❌ Düşünceyi desteklemeyen kanıtlar</p><textarea class="yaziAlan" id="bR" style="min-height:80px" placeholder="Ör. Sunumun geri kalanını beğendiğini söyledi, geçen sınavdan iyi not aldım.">'+esc(k.aleyhine)+'</textarea>';
   else if(a === 4) g = '<p>Kanıtlara bakınca, aynı duruma daha dengeli nasıl bakabilirsin? Kendine bir arkadaşına konuşur gibi yaz.</p><textarea class="yaziAlan" id="bA" style="min-height:110px" placeholder="Ör. Birkaç eksiğim vardı ama sunumun çoğu iyiydi; eleştiri gelişmem için.">'+esc(k.dengeli)+'</textarea>'+
-    '<div id="bAi">'+(k.ai ? bdtAiHtml(k.ai) : '')+'</div><button class="ikinci aiBtn" id="bAiBtn" style="margin-top:0">✨ Yapay zekâdan yardım iste</button>';
+    '<div id="bAi">'+(k.ai ? bdtAiHtml(k.ai) : '')+'</div><button class="ikinci aiBtn" id="bAiBtn" style="margin-top:0">🐬 Dolphi’den yardım iste</button>';
   else g = '<p>Dengeli düşünceyi okuduktan sonra duygularının şiddeti şimdi ne kadar?</p><div id="bDuyS">'+k.duygular.map(function(x){ return bdtDuyguSatir(x, "sonra"); }).join("")+'</div>'+(k.duygular.length ? '' : '<div class="bos">Duygu seçmemiştin.</div>');
   sayfa.innerHTML = ust + g + '<div class="ikiBtn" style="margin-top:12px"><button class="ikinci" id="bGeri">'+(a ? '‹ Geri' : 'Vazgeç')+'</button><button class="ana" id="bIleri">'+(a === 5 ? 'Kaydet' : 'İleri ›')+'</button></div>';
   ac();
@@ -2248,12 +2250,12 @@ function bdtAdim(k, a, duzen){
   var ab = document.getElementById("bAiBtn");
   if(ab) ab.onclick = function(){
     oku(); if(!k.dusunce){ toast("Önce otomatik düşünceni yaz"); return; }
-    ab.disabled = true; ab.textContent = "Yapay zekâ düşünüyor…";
+    ab.disabled = true; ab.textContent = "Dolphi düşünüyor…";
     aiIste("bdt", { durum:k.durum, dusunce:k.dusunce, duygular:k.duygular.map(function(y){ return (DUY[y.k] ? DUY[y.k][2] : y.k)+" "+(y.once||0); }).join(", "), lehine:k.lehine, aleyhine:k.aleyhine }).then(function(j){
       k.ai = { hatalar:(j.hatalar || []).slice(0, 3), dengeli:j.dengeli || "", deney:j.deney || "", not:j.not || "" };
       if(document.getElementById("bAi")){ document.getElementById("bAi").innerHTML = bdtAiHtml(k.ai); bdtAiBagla(); }
       ab.disabled = false; ab.textContent = "↻ Yeniden sor";
-    }).catch(function(e){ toast(aiHataYazi(e)); ab.disabled = false; ab.textContent = "✨ Yapay zekâdan yardım iste"; });
+    }).catch(function(e){ toast(aiHataYazi(e)); ab.disabled = false; ab.textContent = "🐬 Dolphi’den yardım iste"; });
   };
   function bdtAiBagla(){ var u = document.getElementById("bKullan"); if(u) u.onclick = function(){ document.getElementById("bA").value = k.ai.dengeli; k.dengeli = k.ai.dengeli; toast("Eklendi, istersen düzenle"); }; }
   bdtAiBagla();
@@ -2287,7 +2289,7 @@ function bdtDetay(id){
     (x.lehine ? '<p class="etk2">✅ Destekleyen</p><div class="ruyaMetin" style="margin:2px 0 10px;font-size:14px">'+esc(x.lehine)+'</div>' : '')+
     (x.aleyhine ? '<p class="etk2">❌ Desteklemeyen</p><div class="ruyaMetin" style="margin:2px 0 10px;font-size:14px">'+esc(x.aleyhine)+'</div>' : '')+
     (x.dengeli ? '<p class="etk2">⚖️ Dengeli düşünce</p><div class="ruyaMetin" style="margin:2px 0 10px">'+esc(x.dengeli)+'</div>' : '')+
-    (x.ai && ((x.ai.hatalar || []).length || x.ai.deney) ? '<details class="bilgiK"><summary>Yapay zekânın fark ettikleri</summary>'+bdtAiHtml({ hatalar:x.ai.hatalar, deney:x.ai.deney, not:x.ai.not })+'</details>' : '')+
+    (x.ai && ((x.ai.hatalar || []).length || x.ai.deney) ? '<details class="bilgiK"><summary>🐬 Dolphi’nin fark ettikleri</summary>'+bdtAiHtml({ hatalar:x.ai.hatalar, deney:x.ai.deney, not:x.ai.not })+'</details>' : '')+
     '<div class="ikiBtn"><button class="ikinci" id="bDuz">✏️ Düzenle</button><button class="ikinci" id="bSil" style="color:var(--kirmizi)">🗑 Sil</button></div><button class="ana" id="tm" style="margin-top:10px">Kapat</button>';
   ac(); document.getElementById("tm").onclick = kapat;
   document.getElementById("bDuz").onclick = function(){ geriEkle(function(){ bdtDetay(id); }); bdtSayfa(id, 0); };
@@ -2353,7 +2355,7 @@ function anSayfa(id){
 function kapanisSayfa(){
   var d = gunGorunur(gunDoc(gGun)), kp = d.kapanis || {};
   perdeSabit = true;
-  sayfa.innerHTML = '<h3>🌙 Günü kapat</h3><p>'+gunUzun(gGun)+'<br>Bugün neler yaptın? Kısaca yaz; istersen yapay zekâ gün içindeki duygularınla birlikte gününü analiz etsin.</p>'+
+  sayfa.innerHTML = '<h3>🌙 Günü kapat</h3><p>'+gunUzun(gGun)+'<br>Bugün neler yaptın? Kısaca yaz; istersen Dolphi gün içindeki duygularınla birlikte gününü analiz etsin.</p>'+
     '<textarea class="yaziAlan" id="kMetin" placeholder="Sabah derse gittim, öğlen spor yaptım, akşam arkadaşlarla…">'+esc(kp.metin || "")+'</textarea>'+
     '<button class="ana aiBtn" id="kAi">✨ Analiz et ve kapat</button><div class="ikiBtn"><button class="ikinci" id="kKay">Sadece kaydet</button><button class="ikinci" id="kVaz">Vazgeç</button></div>';
   ac();
@@ -2377,7 +2379,7 @@ function gunMetni(gun){
 }
 function gunAnaliz(gun, metin, btn){
   var anlar = gunMetni(gun);
-  if(btn){ btn.disabled = true; btn.textContent = "Analiz ediliyor…"; } else dusunCiz("Yapay zekâ gününü analiz ediyor…");
+  if(btn){ btn.disabled = true; btn.textContent = "Analiz ediliyor…"; } else dusunCiz("Dolphi gününü analiz ediyor…");
   aiIste("gun", { metin:metin, anlar:anlar, gun:gunUzun(gun) }).then(function(j){
     gunGuncelle(gun, function(x){ x.kapanis = { metin:metin, baslik:j.baslik || "", analiz:j.metin, d:Date.now() }; });
     if(!btn) kapat(); gunCiz(); toast("Gün kapandı 🌙");
@@ -2605,24 +2607,58 @@ function kartBaslik(x, o, L, R, H, ciz){   // başlık + alt yazı + çipler + g
   }
   return y;
 }
+function kartDolphi(x, o, satir, L, R, W){
+  x.fillStyle = "#a9b4ff"; x.font = "600 30px "+KF; x.fillText(Array.from(o.ust.toLocaleUpperCase("tr")).join(" "), L, 150);
+  x.font = "84px "+KF; x.fillText("🐬", L, 262);
+  x.fillStyle = "#eef0ff"; x.font = "800 64px "+KF; x.fillText("Dolphi’nin yorumu", L + 112, 250);
+  var y = 330, bh = satir.length*60 + 80;
+  var g = x.createLinearGradient(L, y, R, y + bh); g.addColorStop(0, "rgba(140,120,255,.18)"); g.addColorStop(1, "rgba(80,170,255,.12)");
+  x.fillStyle = g; kartYuvarlak(x, L, y, R-L, bh, 44); x.fill(); x.strokeStyle = "rgba(205,184,255,.35)"; x.lineWidth = 2; x.stroke();
+  x.font = "400 40px "+KF; x.fillStyle = "#ece6ff"; satir.forEach(function(t, i){ x.fillText(t, L + 45, y + 82 + i*60); });
+}
+function kartPolaroid(x, fl, R, alt){   // sağ altta polaroid çerçeve; birden çoksa yelpaze
+  var PW = 300, PH = 350, IM = 252, aci = [-.07, .13, -.16];
+  fl = fl.slice(0, 3); var n = fl.length;
+  fl.forEach(function(im, i){
+    var a = aci[n - 1 - i], cx = R - PW/2 + 10 - (n - 1 - i) * 95, cy = alt - PH/2 - (n - 1 - i) * 18;
+    x.save(); x.translate(cx, cy); x.rotate(a);
+    x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = 30; x.shadowOffsetY = 12;
+    x.fillStyle = "#fbf8f1"; kartYuvarlak(x, -PW/2, -PH/2, PW, PH, 10); x.fill();
+    x.shadowColor = "transparent";
+    var sw = im.naturalWidth || im.width, sh = im.naturalHeight || im.height, k = Math.max(IM/sw, IM/sh), w = IM/k, h = IM/k;
+    x.save(); kartYuvarlak(x, -IM/2, -PH/2 + 24, IM, IM, 6); x.clip();
+    x.drawImage(im, (sw - w)/2, (sh - h)/2, w, h, -IM/2, -PH/2 + 24, IM, IM); x.restore();
+    if(i === n - 1){   // en üstteki: bant + minik kalp
+      x.fillStyle = "rgba(255,214,140,.75)"; x.save(); x.rotate(.05); x.fillRect(-55, -PH/2 - 18, 110, 36); x.restore();
+      x.font = "38px "+KF; x.textAlign = "center"; x.fillText("🌙", 0, PH/2 - 22); x.textAlign = "left";
+    }
+    x.restore();
+  });
+}
 function kartTumSatir(x, t, w){ return t ? kartSar(x, t, w, 100000) : []; }
 function kartCiz(o){
   var W = 1080, L = 96, R = W-96, HMIN = 1350, HMAX = 1920, SAT = 58, ALT = 190;
   var olc = document.createElement("canvas").getContext("2d");
   var bitY = kartBaslik(olc, o, L, R, HMAX, false);
   olc.font = "400 38px "+KF; var ml = kartTumSatir(olc, o.metin, R-L-80);
-  olc.font = "500 32px "+KF; var yl = o.yorum ? kartTumSatir(olc, "🔮 "+o.yorum, R-L) : [];
+  var ayri = !!(o.yorumAyri && o.yorum), fot = (o.fotolar || []).length ? 340 : 0;
+  olc.font = "500 32px "+KF; var yl = o.yorum && !ayri ? kartTumSatir(olc, "🔮 "+o.yorum, R-L) : [];
+  olc.font = "400 40px "+KF; var dl = ayri ? kartTumSatir(olc, o.yorum, R-L-90) : [];
   var yorH = yl.length ? 40 + yl.length*44 : 0, metH = ml.length ? 44 + 56 + ml.length*SAT : 0;
   var sayfalar = [];   // her sayfa: { bas:true/false, satir:[...], yorum:bool, H }
-  var tek = bitY + metH + yorH + ALT;
+  var tek = bitY + metH + yorH + ALT + fot;
   if(tek <= HMAX) sayfalar.push({ bas:true, satir:ml, yorum:!!yl.length, H:Math.max(HMIN, Math.ceil(tek)) });
   else {
-    var kalan = ml.slice(), cap1 = Math.max(0, Math.floor((HMAX - ALT - bitY - 44 - 56)/SAT));
+    var kalan = ml.slice(), cap1 = Math.max(0, Math.floor((HMAX - ALT - fot - bitY - 44 - 56)/SAT));
     sayfalar.push({ bas:true, satir:kalan.splice(0, cap1), yorum:false, H:HMAX });
     var capN = Math.floor((HMAX - ALT - 240 - 56)/SAT);
     while(kalan.length){ sayfalar.push({ bas:false, satir:kalan.splice(0, capN), yorum:false, H:HMAX }); }
     var son = sayfalar[sayfalar.length-1], sonY = (son.bas ? bitY : 240) + (son.satir.length ? 44 + 56 + son.satir.length*SAT : 0);
     if(yl.length){ if(sonY + yorH + ALT <= HMAX) son.yorum = true; else sayfalar.push({ bas:false, satir:[], yorum:true, H:HMAX }); }
+  }
+  if(dl.length){   // Dolphi’nin yorumu: ayrı son sayfa(lar)
+    var DS = 60, capD = Math.floor((HMAX - ALT - 330 - 80)/DS), kd = dl.slice();
+    while(kd.length){ var pd = kd.splice(0, capD); sayfalar.push({ dolphi:pd, H:Math.max(HMIN, Math.ceil(330 + 80 + pd.length*DS + ALT + 40)) }); }
   }
   var n = sayfalar.length;
   return kartLogo().then(function(lg){
@@ -2630,17 +2666,19 @@ function kartCiz(o){
       var H = sf.H, c = document.createElement("canvas"); c.width = W; c.height = H; var x = c.getContext("2d");
       kartArka(x, W, H, sf.bas);
       var y;
-      if(sf.bas) y = kartBaslik(x, o, L, R, H, true);
+      if(sf.dolphi){ kartDolphi(x, o, sf.dolphi, L, R, W); }
+      else if(sf.bas) y = kartBaslik(x, o, L, R, H, true);
       else { x.fillStyle = "#a9b4ff"; x.font = "600 30px "+KF; x.fillText(Array.from((o.ust+" · devamı").toLocaleUpperCase("tr")).join(" "), L, 150);
         x.fillStyle = "#eef0ff"; x.font = "800 48px "+KF; x.fillText(kartSar(x, o.baslik, R-L, 1)[0] || "", L, 214); y = 240; }
-      if(n > 1){ x.font = "700 30px "+KF; var et = (si+1)+"/"+n, ew = x.measureText(et).width + 36; x.fillStyle = "rgba(255,255,255,.14)"; kartYuvarlak(x, R-ew, 60, ew, 52, 26); x.fill(); x.fillStyle = "#eef0ff"; x.fillText(et, R-ew+18, 97); }
-      if(sf.satir.length){
+      if(n > 1){ x.font = "700 30px "+KF; var et = (si+1)+"/"+n, ew = x.measureText(et).width + 36; x.fillStyle = "rgba(255,255,255,.14)"; kartYuvarlak(x, L, 60, ew, 52, 26); x.fill(); x.fillStyle = "#eef0ff"; x.fillText(et, L+18, 97); }
+      if(sf.satir && sf.satir.length){
         y += 44; x.font = "400 38px "+KF; var bh = sf.satir.length*SAT + 56;
         x.fillStyle = "rgba(255,255,255,.07)"; kartYuvarlak(x, L, y, R-L, bh, 40); x.fill(); x.strokeStyle = "rgba(255,255,255,.16)"; x.lineWidth = 2; x.stroke();
         x.fillStyle = "#e4e7ff"; sf.satir.forEach(function(t, i){ x.fillText(t, L+40, y+72 + i*SAT); });
         y += bh;
       }
       if(sf.yorum){ y += 40 + 32; x.font = "500 32px "+KF; x.fillStyle = "#cdb8ff"; yl.forEach(function(t, i){ x.fillText(t, L, y + i*44); }); }
+      if(sf.bas && fot) kartPolaroid(x, o.fotolar, R, H - 130);
       var altY = H - 150;
       if(lg){ x.save(); kartYuvarlak(x, L, altY, 84, 84, 22); x.clip(); x.drawImage(lg, L, altY, 84, 84); x.restore(); }
       x.fillStyle = "#eef0ff"; x.font = "700 38px "+KF; x.fillText("DolphSleep", L+108, altY+38);
@@ -2658,7 +2696,7 @@ function kartPaylasSayfa(baslik, secenekler, yap, duzMetin){
   document.getElementById("kSec").innerHTML = secenekler.map(function(s){ return '<label class="onayK" style="margin:8px 4px"><input type="checkbox" data-k="'+s[0]+'"'+(s[2] ? ' checked' : '')+'> '+esc(s[1])+'</label>'; }).join("");
   var tuval = null, sira = 0;
   function guncelle(){ var b = ++sira; kartCiz(yap(sec)).then(function(cs){ if(b !== sira) return; tuval = cs; var k = document.getElementById("kOn"); if(!k) return;
-    k.innerHTML = (cs.length > 1 ? '<p style="margin:0;font-size:13px;color:var(--soluk)">Metnin tamamı '+cs.length+' fotoğrafa bölündü, hepsi birlikte paylaşılır.</p>' : '')+
+    k.innerHTML = (cs.length > 1 ? '<p style="margin:0;font-size:13px;color:var(--soluk)">'+cs.length+' görsel birlikte paylaşılır.</p>' : '')+
       cs.map(function(c){ return '<img alt="" style="width:100%;border-radius:16px;display:block" src="'+c.toDataURL("image/jpeg", .85)+'">'; }).join(""); }); }
   document.querySelectorAll("#kSec input").forEach(function(i){ i.onchange = function(){ sec[i.getAttribute("data-k")] = i.checked; guncelle(); }; });
   var km = document.getElementById("kMet"), kmZ = 0; sec._metin = duzMetin;
@@ -2684,26 +2722,37 @@ function ruyaPaylas(id){
       metin: s.metin ? (x.metin || "") : "", yorum: s.yorum && x.yorum ? (x.yorum.baslik ? x.yorum.baslik+": " : "")+(x.yorum.metin || "").replace(/\n+/g, " ") : "" };
   });
 }
+function fotoResimler(l){   // şifreli fotoları çöz, resim olarak yükle (en fazla 3)
+  return Promise.all((l || []).slice(0, 3).map(function(f){ return fotoAc(f).then(function(u){ return new Promise(function(ok){ var im = new Image(); im.onload = function(){ ok(im); }; im.onerror = function(){ ok(null); }; im.src = u; }); }).catch(function(){ return null; }); }))
+    .then(function(r){ return r.filter(Boolean); });
+}
 function anPaylas(k, aid){
   var d = gunGorunur(gunDoc(k)), a = d.anlar.filter(function(x){ return x.id === aid; })[0]; if(!a) return;
+  fotoResimler(a.foto).then(function(fl){ anPaylasAc(k, a, fl); });
+}
+function anPaylasAc(k, a, fl){
   var p = p10(a), du = (a.duygu || []).filter(function(z){ return DUY[z]; }).map(function(z){ return DUY[z][1]+" "+DUY[z][2]; });
-  kartPaylasSayfa("Bu anı paylaş", [["duygu","Duygular", true], ["not","Not", !!a.not], ["ai","Yapay zekâ yorumu", false]], function(s){
+  kartPaylasSayfa("Bu anı paylaş", [["duygu","Duygular", true], ["not","Not", !!a.not], ["foto","📷 Fotoğraflar", !!(a.foto || []).length], ["ai","🐬 Dolphi’nin yorumu (2. sayfa)", false]], function(s){
     return { ust:"🕐 "+gunKisa(k)+" · "+hm(a.t), baslik:ruh(p)[0]+" "+ruh(p)[1], alt:"Ruh hali "+p+"/10",
-      cipler: s.duygu ? du : [], metin: s.not ? (s._metin || "") : "", yorum: s.ai && a.ai ? a.ai.metin : "" };
+      cipler: s.duygu ? du : [], metin: s.not ? (s._metin || "") : "", yorum: s.ai && a.ai ? a.ai.metin : "", yorumAyri:true, fotolar: s.foto ? fl : [] };
   }, a.not || "");
 }
 function gunPaylas(k){
   var d = gunGorunur(gunDoc(k)); if(!d.anlar.length && !d.kapanis){ toast("Bu güne henüz kayıt yok"); return; }
+  var tf = []; d.anlar.forEach(function(a){ (a.foto || []).forEach(function(f){ tf.push(f); }); });
+  fotoResimler(tf).then(function(fl){ gunPaylasAc(k, d, fl); });
+}
+function gunPaylasAc(k, d, fl){
   var say = {}; d.anlar.forEach(function(a){ (a.duygu || []).forEach(function(z){ say[z] = (say[z] || 0) + 1; }); });
   var duy = Object.keys(say).filter(function(z){ return DUY[z]; }).sort(function(a,b){ return say[b] - say[a]; }).map(function(z){ return DUY[z][1]+" "+DUY[z][2]; });
   var ort = d.anlar.length ? d.anlar.reduce(function(t,a){ return t + p10(a); }, 0)/d.anlar.length : 0;
   var kap = d.kapanis || {};
-  var sec = [["duygu","Duygular", true], ["grafik","Gün içi ruh hali grafiği", d.anlar.length > 1], ["ozet","Gün özeti", !!kap.analiz], ["metin","Bugün neler yaptım (kendi yazdığım)", false]];
+  var sec = [["duygu","Duygular", true], ["grafik","Gün içi ruh hali grafiği", d.anlar.length > 1], ["foto","📷 Fotoğraflar", fl.length > 0], ["ozet","🐬 Dolphi’nin gün özeti (2. sayfa)", !!kap.analiz], ["metin","Bugün neler yaptım (kendi yazdığım)", false]];
   kartPaylasSayfa("Gününü paylaş", sec, function(s){
     return { ust:"☀️ Günüm · "+gunKisa(k), baslik:kap.baslik || GUNTAM[new Date(kodTs(k)).getDay()],
       alt: d.anlar.length ? ruh(ort)[0]+" Ortalama "+(Math.round(ort*10)/10).toString().replace(".", ",")+"/10 · "+d.anlar.length+" kayıt" : "",
       cipler: s.duygu ? duy : [], grafik: s.grafik ? d.anlar.map(function(a){ return { t:a.t, p:p10(a) }; }) : null,
-      metin: s.metin ? (kap.metin || "") : (s.ozet ? (kap.analiz || "") : "") };
+      metin: s.metin ? (kap.metin || "") : "", yorum: s.ozet ? (kap.analiz || "") : "", yorumAyri:true, fotolar: s.foto ? fl : [] };
   });
 }
 

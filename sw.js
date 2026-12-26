@@ -1,4 +1,4 @@
-const CACHE = "dolphsleep-v71";
+const CACHE = "dolphsleep-v72";
 const DOSYALAR = ["./", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png", "./world.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(DOSYALAR)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE && x !== "dolphsleep-fb").map(x => caches.delete(x)))).then(() => self.clients.claim())); });
